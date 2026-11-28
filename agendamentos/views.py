@@ -23,9 +23,15 @@ def agenda(request):
     dia = ler_data(request.GET.get("data")) or timezone.localdate()
 
     agendamentos = (
-        Agendamento.objects.filter(data=dia, status=Agendamento.Status.CONFIRMADO)
+        Agendamento.objects.filter(
+            data=dia,
+            status__in=[Agendamento.Status.CONFIRMADO, Agendamento.Status.REPROVADO],
+        )
         .prefetch_related("aulas", "recursos")
     )
+    confirmados = [a for a in agendamentos if a.status == Agendamento.Status.CONFIRMADO]
+    # Reprovados aparecem (com o motivo) para o professor ficar sabendo
+    reprovados = [a for a in agendamentos if a.status == Agendamento.Status.REPROVADO]
     bloqueios = {b.aula_id: b for b in Bloqueio.objects.filter(data=dia)}
 
     linhas = []
@@ -33,7 +39,8 @@ def agenda(request):
         linhas.append({
             "aula": aula,
             "bloqueio": bloqueios.get(aula.pk),
-            "agendamentos": [a for a in agendamentos if aula in a.aulas.all()],
+            "agendamentos": [a for a in confirmados if aula in a.aulas.all()],
+            "reprovados": [a for a in reprovados if aula in a.aulas.all()],
         })
 
     return render(request, "agendamentos/agenda.html", {

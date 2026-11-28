@@ -1,3 +1,4 @@
+from django.core.exceptions import ObjectDoesNotExist
 from django.db import models
 
 
@@ -93,6 +94,29 @@ class Agendamento(models.Model):
 
     def __str__(self):
         return f"{self.data:%d/%m/%Y} - {self.lista_aulas()} - {self.solicitante}"
+
+    @property
+    def mov(self):
+        """A movimentação (retirada/devolução), ou None se ainda não houve."""
+        try:
+            return self.movimentacao
+        except ObjectDoesNotExist:
+            return None
+
+    @property
+    def situacao(self):
+        if self.status != self.Status.CONFIRMADO:
+            return self.get_status_display()
+        mov = self.mov
+        if mov and mov.devolucao_em:
+            return "Devolvido"
+        if mov and mov.retirada_em:
+            return "Em uso"
+        return "Aguardando retirada"
+
+    @property
+    def usa_laboratorio(self):
+        return any(r.tipo == Recurso.Tipo.LABORATORIO for r in self.recursos.all())
 
     def lista_aulas(self):
         """Ex.: "1ª, 2ª, 3ª aula"."""

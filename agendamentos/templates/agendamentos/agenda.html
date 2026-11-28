@@ -40,6 +40,12 @@
           {% empty %}
             <span class="text-success">Livre</span>
           {% endfor %}
+          {% for ag in linha.reprovados %}
+            <div class="mt-1 small text-danger">
+              <s>{{ ag.solicitante }} — {% for r in ag.recursos.all %}{{ r.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</s>
+              <strong>REPROVADO:</strong> {{ ag.motivo_reprovacao }}
+            </div>
+          {% endfor %}
         </td>
         <td class="text-center">
           <a class="btn btn-sm btn-outline-primary"

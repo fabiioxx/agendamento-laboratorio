@@ -101,3 +101,49 @@ class AgendamentoForm(forms.ModelForm):
                     )
 
         return cleaned
+
+
+# ---------------------------------------------------------------------------
+# Painel do ADM
+# ---------------------------------------------------------------------------
+
+class ReprovarForm(forms.Form):
+    motivo = forms.CharField(
+        label="Motivo da reprovação",
+        widget=forms.Textarea(attrs={"rows": 3, "class": "form-control"}),
+    )
+
+
+class DevolucaoForm(forms.Form):
+    quantidade_alunos = forms.IntegerField(
+        label="Quantidade de alunos", required=False, min_value=0, max_value=200,
+        widget=forms.NumberInput(attrs={"class": "form-control"}),
+    )
+    observacoes = forms.CharField(
+        label="Observações", required=False,
+        widget=forms.Textarea(attrs={"rows": 2, "class": "form-control"}),
+    )
+    com_problema = forms.ModelMultipleChoiceField(
+        label="Algum recurso voltou com problema?", required=False,
+        queryset=Recurso.objects.none(), widget=forms.CheckboxSelectMultiple,
+    )
+
+    def __init__(self, *args, agendamento, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["com_problema"].queryset = agendamento.recursos.all()
+
+
+class BloqueioForm(forms.Form):
+    data = forms.DateField(
+        label="Data", widget=DataBRInput(attrs={"class": "form-control"}),
+        input_formats=[FORMATO_DATA, "%Y-%m-%d"],
+        error_messages={"invalid": "Informe a data no formato dd/mm/aaaa."},
+    )
+    aulas = forms.ModelMultipleChoiceField(
+        label="Aulas", queryset=Aula.objects.all(), widget=forms.CheckboxSelectMultiple,
+    )
+    motivo = forms.CharField(
+        label="Motivo", max_length=200,
+        widget=forms.TextInput(attrs={"class": "form-control",
+                                      "placeholder": "Ex.: manutenção, formatação, evento..."}),
+    )
