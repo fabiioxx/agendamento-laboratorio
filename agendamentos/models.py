@@ -23,6 +23,7 @@ class Recurso(models.Model):
         LABORATORIO = "LAB", "Laboratório"
         PROJETOR = "PROJ", "Projetor"
         CAIXA_SOM = "SOM", "Caixa de som"
+        MICROFONE = "MIC", "Microfone"
         QUADRA = "QUADRA", "Quadra"
         OUTRO = "OUTRO", "Outro"
 
@@ -50,7 +51,7 @@ class Recurso(models.Model):
 
 
 class Agendamento(models.Model):
-    """Uma reserva feita por um funcionário para uma data e uma aula."""
+    """Uma reserva feita por um professor para uma data e uma ou mais aulas."""
 
     class Status(models.TextChoices):
         CONFIRMADO = "CONF", "Confirmado"
@@ -60,7 +61,7 @@ class Agendamento(models.Model):
     # Por enquanto sem contas: o professor informa apenas o nome.
     solicitante = models.CharField("Solicitante", max_length=150)
     data = models.DateField("Data")
-    aula = models.ForeignKey(Aula, on_delete=models.PROTECT, verbose_name="Aula")
+    aulas = models.ManyToManyField(Aula, related_name="agendamentos", verbose_name="Aulas")
     recursos = models.ManyToManyField(
         Recurso, related_name="agendamentos", verbose_name="Recursos"
     )
@@ -78,12 +79,19 @@ class Agendamento(models.Model):
     criado_em = models.DateTimeField("Criado em", auto_now_add=True)
 
     class Meta:
-        ordering = ["-data", "aula__numero"]
+        ordering = ["-data", "-criado_em"]
         verbose_name = "Agendamento"
         verbose_name_plural = "Agendamentos"
 
     def __str__(self):
-        return f"{self.data:%d/%m/%Y} - {self.aula.numero}ª aula - {self.solicitante}"
+        return f"{self.data:%d/%m/%Y} - {self.lista_aulas()} - {self.solicitante}"
+
+    def lista_aulas(self):
+        """Ex.: "1ª, 2ª, 3ª aula"."""
+        if not self.pk:
+            return ""
+        numeros = [f"{a.numero}ª" for a in self.aulas.all()]
+        return ", ".join(numeros) + " aula" if numeros else ""
 
 
 class Movimentacao(models.Model):

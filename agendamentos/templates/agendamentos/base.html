@@ -23,5 +23,16 @@
     {% block conteudo %}{% endblock %}
   </main>
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    // Máscara de data: o professor digita só os números e as barras aparecem sozinhas
+    document.querySelectorAll('[data-mascara="data"]').forEach(function (campo) {
+      campo.addEventListener('input', function () {
+        var n = campo.value.replace(/\D/g, '').slice(0, 8);
+        if (n.length > 4) n = n.slice(0, 2) + '/' + n.slice(2, 4) + '/' + n.slice(4);
+        else if (n.length > 2) n = n.slice(0, 2) + '/' + n.slice(2);
+        campo.value = n;
+      });
+    });
+  </script>
 </body>
 </html>

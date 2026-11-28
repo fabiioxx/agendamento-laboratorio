@@ -17,10 +17,15 @@ class RecursoAdmin(admin.ModelAdmin):
 
 @admin.register(Agendamento)
 class AgendamentoAdmin(admin.ModelAdmin):
-    list_display = ["data", "aula", "solicitante", "lista_recursos", "status"]
-    list_filter = ["status", "data", "aula"]
+    list_display = ["data", "aulas_reservadas", "solicitante", "lista_recursos", "status"]
+    list_filter = ["status", "data", "aulas"]
+    filter_horizontal = ["aulas", "recursos"]
     search_fields = ["solicitante", "disciplina", "tema"]
     date_hierarchy = "data"
+
+    @admin.display(description="Aulas")
+    def aulas_reservadas(self, obj):
+        return obj.lista_aulas()
 
     @admin.display(description="Recursos")
     def lista_recursos(self, obj):

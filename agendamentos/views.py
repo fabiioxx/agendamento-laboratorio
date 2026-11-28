@@ -1,4 +1,4 @@
-from datetime import date, timedelta
+from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.shortcuts import redirect, render
@@ -8,17 +8,23 @@ from .forms import AgendamentoForm
 from .models import Agendamento, Aula, Bloqueio
 
 
+def ler_data(texto):
+    """Aceita dd/mm/aaaa ou aaaa-mm-dd. Devolve None se for inválida."""
+    for formato in ("%d/%m/%Y", "%Y-%m-%d"):
+        try:
+            return datetime.strptime((texto or "").strip(), formato).date()
+        except ValueError:
+            pass
+    return None
+
+
 def agenda(request):
     """Mostra, para um dia, o que está agendado ou bloqueado em cada aula."""
-    try:
-        dia = date.fromisoformat(request.GET.get("data", ""))
-    except ValueError:
-        dia = timezone.localdate()
+    dia = ler_data(request.GET.get("data")) or timezone.localdate()
 
     agendamentos = (
         Agendamento.objects.filter(data=dia, status=Agendamento.Status.CONFIRMADO)
-        .select_related("aula")
-        .prefetch_related("recursos")
+        .prefetch_related("aulas", "recursos")
     )
     bloqueios = {b.aula_id: b for b in Bloqueio.objects.filter(data=dia)}
 
@@ -27,7 +33,7 @@ def agenda(request):
         linhas.append({
             "aula": aula,
             "bloqueio": bloqueios.get(aula.pk),
-            "agendamentos": [a for a in agendamentos if a.aula_id == aula.pk],
+            "agendamentos": [a for a in agendamentos if aula in a.aulas.all()],
         })
 
     return render(request, "agendamentos/agenda.html", {
@@ -49,9 +55,10 @@ def novo_agendamento(request):
             return redirect(f"/?data={agendamento.data.isoformat()}")
     else:
         inicial = {"solicitante": request.session.get("solicitante", "")}
-        for campo in ("data", "aula"):
-            if request.GET.get(campo):
-                inicial[campo] = request.GET[campo]
+        if ler_data(request.GET.get("data")):
+            inicial["data"] = ler_data(request.GET["data"])
+        if request.GET.get("aula", "").isdigit():
+            inicial["aulas"] = [int(request.GET["aula"])]
         form = AgendamentoForm(initial=inicial)
 
     return render(request, "agendamentos/novo.html", {"form": form})

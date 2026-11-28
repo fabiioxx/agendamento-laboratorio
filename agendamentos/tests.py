@@ -15,8 +15,8 @@ class AgendamentoFormTests(TestCase):
         self.proj = Recurso.objects.create(nome="Projetor 1", tipo=Recurso.Tipo.PROJETOR)
 
     def dados(self, **extra):
-        d = {"solicitante": "  Ana   Silva ", "data": self.amanha,
-             "aula": self.aula.pk, "recursos": [self.proj.pk]}
+        d = {"solicitante": "  Ana   Silva ", "data": self.amanha.strftime("%d/%m/%Y"),
+             "aulas": [self.aula.pk], "recursos": [self.proj.pk]}
         d.update(extra)
         return d
 
@@ -27,15 +27,39 @@ class AgendamentoFormTests(TestCase):
         self.assertEqual(ag.solicitante, "Ana Silva")
 
     def test_data_passada(self):
-        form = AgendamentoForm(self.dados(data=timezone.localdate() - timedelta(days=1)))
+        ontem = timezone.localdate() - timedelta(days=1)
+        form = AgendamentoForm(self.dados(data=ontem.strftime("%d/%m/%Y")))
         self.assertFalse(form.is_valid())
         self.assertIn("data", form.errors)
+
+    def test_data_formato_americano_recusado(self):
+        form = AgendamentoForm(self.dados(data="12/31/2030"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("dd/mm/aaaa", str(form.errors["data"]))
+
+    def test_varias_aulas(self):
+        aulas = list(Aula.objects.filter(numero__in=[1, 2, 3, 4]))
+        form = AgendamentoForm(self.dados(aulas=[a.pk for a in aulas]))
+        self.assertTrue(form.is_valid(), form.errors)
+        ag = form.save()
+        self.assertEqual(ag.lista_aulas(), "1ª, 2ª, 3ª, 4ª aula")
+
+    def test_conflito_em_uma_das_aulas(self):
+        aula3 = Aula.objects.get(numero=3)
+        AgendamentoForm(self.dados(solicitante="João", aulas=[aula3.pk])).save()
+        varias = [a.pk for a in Aula.objects.filter(numero__in=[1, 2, 3, 4])]
+        form = AgendamentoForm(self.dados(aulas=varias))
+        self.assertFalse(form.is_valid())
+        self.assertIn("3ª aula por João", str(form.non_field_errors()))
+        # Mesmo recurso em outras aulas continua livre
+        outras = [a.pk for a in Aula.objects.filter(numero__in=[1, 2])]
+        self.assertTrue(AgendamentoForm(self.dados(aulas=outras)).is_valid())
 
     def test_recurso_ja_reservado(self):
         AgendamentoForm(self.dados()).save()
         form = AgendamentoForm(self.dados(solicitante="João"))
         self.assertFalse(form.is_valid())
-        self.assertIn("Já reservado", str(form.non_field_errors()))
+        self.assertIn("já reservado", str(form.non_field_errors()))
 
     def test_reserva_cancelada_libera_recurso(self):
         ag = AgendamentoForm(self.dados()).save()
@@ -78,10 +102,21 @@ class TelasTests(TestCase):
 
     def test_criar_pelo_site(self):
         amanha = timezone.localdate() + timedelta(days=1)
-        r = self.client.post("/novo/", {"solicitante": "Ana", "data": amanha.isoformat(),
-                                        "aula": self.aula.pk, "recursos": [self.proj.pk]})
+        r = self.client.post("/novo/", {"solicitante": "Ana", "data": amanha.strftime("%d/%m/%Y"),
+                                        "aulas": [self.aula.pk], "recursos": [self.proj.pk]})
         self.assertRedirects(r, f"/?data={amanha.isoformat()}")
         r = self.client.get(f"/?data={amanha.isoformat()}")
         self.assertContains(r, "Ana")
         # Nome fica lembrado para o próximo agendamento
         self.assertContains(self.client.get("/novo/"), 'value="Ana"')
+
+    def test_link_agendar_preenche_data_br_e_aula(self):
+        amanha = timezone.localdate() + timedelta(days=1)
+        r = self.client.get(f"/novo/?data={amanha.isoformat()}&aula={self.aula.pk}")
+        self.assertContains(r, f'value="{amanha:%d/%m/%Y}"')
+        self.assertContains(r, f'value="{self.aula.pk}" id="id_aulas_0" checked')
+
+    def test_agenda_aceita_data_br(self):
+        r = self.client.get("/?data=25/12/2030")
+        self.assertContains(r, 'value="25/12/2030"')
+        self.assertContains(r, "25 de Dezembro de 2030")

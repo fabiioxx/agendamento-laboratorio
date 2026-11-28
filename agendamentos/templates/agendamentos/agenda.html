@@ -4,7 +4,9 @@
 <div class="d-flex flex-wrap align-items-center gap-2 mb-3">
   <a class="btn btn-outline-secondary" href="?data={{ anterior|date:'Y-m-d' }}">&larr;</a>
   <form method="get" class="d-flex gap-2">
-    <input type="date" name="data" value="{{ dia|date:'Y-m-d' }}" class="form-control" onchange="this.form.submit()">
+    <input type="text" name="data" value="{{ dia|date:'d/m/Y' }}" class="form-control" style="width: 130px"
+           placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" data-mascara="data" autocomplete="off">
+    <button class="btn btn-outline-primary">Ir</button>
   </form>
   <a class="btn btn-outline-secondary" href="?data={{ proximo|date:'Y-m-d' }}">&rarr;</a>
   <h4 class="ms-2 mb-0">{{ dia|date:"l, d \d\e F \d\e Y" }}</h4>

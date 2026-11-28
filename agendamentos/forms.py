@@ -1,36 +1,53 @@
 from django import forms
 from django.utils import timezone
 
-from .models import Agendamento, Bloqueio, Recurso
+from .models import Agendamento, Aula, Bloqueio, Recurso
+
+FORMATO_DATA = "%d/%m/%Y"
+
+
+class DataBRInput(forms.DateInput):
+    """Campo de data no formato brasileiro (dd/mm/aaaa)."""
+
+    def __init__(self, attrs=None):
+        base = {"placeholder": "dd/mm/aaaa", "inputmode": "numeric",
+                "maxlength": "10", "data-mascara": "data", "autocomplete": "off"}
+        base.update(attrs or {})
+        super().__init__(attrs=base, format=FORMATO_DATA)
 
 
 class AgendamentoForm(forms.ModelForm):
+    data = forms.DateField(
+        label="Data", widget=DataBRInput(), input_formats=[FORMATO_DATA, "%Y-%m-%d"],
+        error_messages={"invalid": "Informe a data no formato dd/mm/aaaa."},
+    )
+
     class Meta:
         model = Agendamento
         fields = [
-            "solicitante", "data", "aula", "recursos",
+            "solicitante", "data", "aulas", "recursos",
             "serie_ano", "disciplina", "tema", "objetivo",
         ]
         labels = {"solicitante": "Seu nome"}
         widgets = {
-            "data": forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+            "aulas": forms.CheckboxSelectMultiple,
             "recursos": forms.CheckboxSelectMultiple,
             "objetivo": forms.Textarea(attrs={"rows": 3}),
         }
 
     CAMPOS_PEDAGOGICOS = ["serie_ano", "disciplina", "tema", "objetivo"]
+    CAMPOS_CHECKBOX = ["aulas", "recursos"]
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
+        self.fields["aulas"].queryset = Aula.objects.all()
         # Só mostra recursos que podem ser usados
         self.fields["recursos"].queryset = Recurso.objects.filter(
             status=Recurso.Status.DISPONIVEL
         )
         for nome, campo in self.fields.items():
-            if nome == "recursos":
-                continue
-            css = "form-select" if nome == "aula" else "form-control"
-            campo.widget.attrs.setdefault("class", css)
+            if nome not in self.CAMPOS_CHECKBOX:
+                campo.widget.attrs.setdefault("class", "form-control")
 
     def clean_solicitante(self):
         # Normaliza espaços para evitar "Ana  Silva" e "Ana Silva" diferentes
@@ -45,31 +62,32 @@ class AgendamentoForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
         data = cleaned.get("data")
-        aula = cleaned.get("aula")
+        aulas = cleaned.get("aulas")
         recursos = cleaned.get("recursos")
 
-        if not (data and aula and recursos):
+        if not (data and aulas and recursos):
             return cleaned
 
-        # 1. Aula bloqueada pelo ADM
-        bloqueio = Bloqueio.objects.filter(data=data, aula=aula).first()
-        if bloqueio:
-            raise forms.ValidationError(
-                f"Esta aula está bloqueada nesse dia: {bloqueio.motivo}"
-            )
+        # 1. Alguma das aulas está bloqueada pelo ADM
+        bloqueios = Bloqueio.objects.filter(data=data, aula__in=aulas).select_related("aula")
+        for b in bloqueios:
+            self.add_error(None, f"A {b.aula.numero}ª aula está bloqueada nesse dia: {b.motivo}")
 
-        # 2. Recurso já reservado na mesma data e aula
-        ocupados = Recurso.objects.filter(
-            pk__in=[r.pk for r in recursos],
-            agendamentos__data=data,
-            agendamentos__aula=aula,
-            agendamentos__status=Agendamento.Status.CONFIRMADO,
-        ).distinct()
-        if ocupados:
-            nomes = ", ".join(str(r) for r in ocupados)
-            raise forms.ValidationError(
-                f"Já reservado(s) nesse dia e aula: {nomes}."
-            )
+        # 2. Recurso já reservado em alguma das aulas escolhidas
+        conflitos = Agendamento.objects.filter(
+            data=data,
+            status=Agendamento.Status.CONFIRMADO,
+            aulas__in=aulas,
+            recursos__in=recursos,
+        ).distinct().prefetch_related("aulas", "recursos")
+        for ag in conflitos:
+            aulas_em_comum = sorted(set(ag.aulas.all()) & set(aulas), key=lambda a: a.numero)
+            recursos_em_comum = set(ag.recursos.all()) & set(recursos)
+            self.add_error(None, "{} já reservado(s) na {} por {}.".format(
+                ", ".join(r.nome for r in recursos_em_comum),
+                ", ".join(f"{a.numero}ª" for a in aulas_em_comum) + " aula",
+                ag.solicitante,
+            ))
 
         # 3. Campos pedagógicos obrigatórios quando o Laboratório é escolhido
         if any(r.tipo == Recurso.Tipo.LABORATORIO for r in recursos):
