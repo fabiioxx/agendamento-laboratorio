@@ -3,181 +3,184 @@
 {% block titulo %}Painel do ADM{% endblock %}
 
 {% block conteudo %}
-<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
-  <h3 class="mb-0 me-3">Painel do ADM</h3>
-  <a class="btn btn-outline-secondary" href="?data={{ anterior|date:'Y-m-d' }}">&larr;</a>
-  <form method="get" class="d-flex gap-2">
-    <input type="text" name="data" value="{{ dia|date:'d/m/Y' }}" class="form-control" style="width: 130px"
-           placeholder="dd/mm/aaaa" inputmode="numeric" maxlength="10" data-mascara="data" autocomplete="off">
-    <button class="btn btn-outline-primary">Ir</button>
-  </form>
-  <a class="btn btn-outline-secondary" href="?data={{ proximo|date:'Y-m-d' }}">&rarr;</a>
-  <span class="ms-2 fs-5">{{ dia|date:"l, d \d\e F \d\e Y" }}</span>
+<div class="titulo-pagina">
+  <div class="icone">🛠️</div>
+  <div>
+    <h1>Painel do ADM</h1>
+    <p>Retiradas, devoluções, reprovações e bloqueios</p>
+  </div>
 </div>
 
 <div class="row g-4">
-  {# ---------------- Agendamentos do dia ---------------- #}
+  {# ================= Agendamentos do dia ================= #}
   <div class="col-lg-8">
-    <h5>Agendamentos do dia</h5>
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+      <div>
+        <h2 class="dia-titulo">{{ dia|date:"l, d \d\e F \d\e Y" }}</h2>
+        <div class="dia-sub">{{ agendamentos|length }} agendamento{{ agendamentos|length|pluralize }} neste dia</div>
+      </div>
+      {% if dia != padrao %}<a href="{% url 'painel' %}" class="btn-mini">Voltar para hoje</a>{% endif %}
+    </div>
+
     {% for ag in agendamentos %}
-      <div class="card mb-3 {% if ag.status != 'CONF' %}opacity-75{% endif %}">
-        <div class="card-body">
-          <div class="d-flex justify-content-between flex-wrap gap-2">
-            <div>
-              <strong>{{ ag.lista_aulas }}</strong> — {{ ag.solicitante }}<br>
-              {% for r in ag.recursos.all %}<span class="badge text-bg-primary">{{ r.nome }}</span> {% endfor %}
-              {% if ag.disciplina %}
-                <div class="small text-muted mt-1">
-                  {{ ag.serie_ano }} · {{ ag.disciplina }} · {{ ag.tema }}
-                  {% if ag.objetivo %}<br>Objetivo: {{ ag.objetivo }}{% endif %}
-                </div>
-              {% endif %}
-            </div>
-            <div class="text-end">
-              {% with s=ag.situacao %}
-                <span class="badge
-                  {% if s == 'Aguardando retirada' %}text-bg-warning
-                  {% elif s == 'Em uso' %}text-bg-info
-                  {% elif s == 'Devolvido' %}text-bg-success
-                  {% else %}text-bg-secondary{% endif %}">{{ s }}</span>
-              {% endwith %}
-              {% if ag.mov.retirada_em %}<div class="small text-muted">Retirada: {{ ag.mov.retirada_em|time:"H:i" }}</div>{% endif %}
-              {% if ag.mov.devolucao_em %}<div class="small text-muted">Devolução: {{ ag.mov.devolucao_em|time:"H:i" }}</div>{% endif %}
-            </div>
+      <div class="cartao-ag {% if ag.status != 'CONF' %}inativo{% endif %}">
+        <div class="d-flex justify-content-between flex-wrap gap-2">
+          <div>
+            <div class="fw-semibold" style="color: var(--indigo)">{{ ag.lista_aulas }}</div>
+            <div class="fs-5 fw-semibold">{{ ag.solicitante }}</div>
+            <div>{% for r in ag.recursos.all %}<span class="chip">{{ r.emoji }} {{ r.nome }}</span>{% endfor %}</div>
+            {% if ag.disciplina %}
+              <div class="small mt-2" style="color: var(--texto-suave)">
+                {{ ag.serie_ano }} · {{ ag.disciplina }} · {{ ag.tema }}
+                {% if ag.objetivo %}<br>Objetivo: {{ ag.objetivo }}{% endif %}
+              </div>
+            {% endif %}
           </div>
+          <div class="text-end">
+            {% with s=ag.situacao %}
+              <span class="etiqueta {% if s == 'Aguardando retirada' %}aguardando{% elif s == 'Em uso' %}emuso{% elif s == 'Devolvido' %}devolvido{% else %}outro{% endif %}">{{ s }}</span>
+            {% endwith %}
+            {% if ag.mov.retirada_em %}<div class="small mt-1" style="color: var(--texto-suave)">Retirada: {{ ag.mov.retirada_em|time:"H:i" }}</div>{% endif %}
+            {% if ag.mov.devolucao_em %}<div class="small" style="color: var(--texto-suave)">Devolução: {{ ag.mov.devolucao_em|time:"H:i" }}</div>{% endif %}
+          </div>
+        </div>
 
-          {% if ag.status == 'REPR' %}
-            <div class="small text-danger mt-2">Motivo: {{ ag.motivo_reprovacao }}</div>
-          {% endif %}
-          {% if ag.mov.devolucao_em %}
-            <div class="small mt-2">
-              {% if ag.mov.quantidade_alunos is not None %}Alunos: {{ ag.mov.quantidade_alunos }}. {% endif %}
-              {% if ag.mov.observacoes %}{{ ag.mov.observacoes|linebreaksbr }}{% endif %}
-            </div>
-          {% endif %}
+        {% if ag.status == 'REPR' %}
+          <div class="small mt-2" style="color: var(--vermelho)">Motivo: {{ ag.motivo_reprovacao }}</div>
+        {% endif %}
+        {% if ag.mov.devolucao_em %}
+          <div class="small mt-2">
+            {% if ag.mov.quantidade_alunos is not None %}Alunos: {{ ag.mov.quantidade_alunos }}. {% endif %}
+            {% if ag.mov.observacoes %}{{ ag.mov.observacoes|linebreaksbr }}{% endif %}
+          </div>
+        {% endif %}
 
-          {# ---- Ações ---- #}
-          {% if ag.status == 'CONF' and not ag.mov.devolucao_em %}
-            <div class="d-flex flex-wrap gap-2 mt-3">
-              {% if not ag.mov.retirada_em %}
-                <form method="post" action="{% url 'registrar_retirada' ag.pk %}">
-                  {% csrf_token %}
-                  <button class="btn btn-sm btn-primary">Registrar retirada</button>
-                </form>
-                <button class="btn btn-sm btn-outline-danger" data-bs-toggle="collapse"
-                        data-bs-target="#reprovar{{ ag.pk }}">Reprovar</button>
-                <form method="post" action="{% url 'cancelar' ag.pk %}"
-                      onsubmit="return confirm('Cancelar o agendamento de {{ ag.solicitante|escapejs }}?')">
-                  {% csrf_token %}
-                  <button class="btn btn-sm btn-outline-secondary">Cancelar</button>
-                </form>
-              {% else %}
-                <button class="btn btn-sm btn-success" data-bs-toggle="collapse"
-                        data-bs-target="#devolucao{{ ag.pk }}">Registrar devolução</button>
-              {% endif %}
-            </div>
-
+        {# ---- Ações ---- #}
+        {% if ag.status == 'CONF' and not ag.mov.devolucao_em %}
+          <div class="d-flex flex-wrap gap-2 mt-3">
             {% if not ag.mov.retirada_em %}
-              <form method="post" action="{% url 'reprovar' ag.pk %}" id="reprovar{{ ag.pk }}"
-                    class="collapse mt-3 border rounded p-3 bg-light">
+              <form method="post" action="{% url 'registrar_retirada' ag.pk %}">
                 {% csrf_token %}
-                <label class="form-label">{{ form_reprovar.motivo.label }}</label>
-                {{ form_reprovar.motivo }}
-                <button class="btn btn-sm btn-danger mt-2">Confirmar reprovação</button>
+                <button class="btn-indigo">Registrar retirada</button>
+              </form>
+              <button class="btn-contorno perigo" data-bs-toggle="collapse" data-bs-target="#reprovar{{ ag.pk }}">Reprovar</button>
+              <form method="post" action="{% url 'cancelar' ag.pk %}"
+                    onsubmit="return confirm('Cancelar o agendamento de {{ ag.solicitante|escapejs }}?')">
+                {% csrf_token %}
+                <button class="btn-contorno">Cancelar</button>
               </form>
             {% else %}
-              <form method="post" action="{% url 'registrar_devolucao' ag.pk %}" id="devolucao{{ ag.pk }}"
-                    class="collapse mt-3 border rounded p-3 bg-light">
-                {% csrf_token %}
-                {% with f=ag.form_devolucao %}
-                  {% if ag.usa_laboratorio %}
-                    <div class="mb-2" style="max-width: 200px">
-                      <label class="form-label">{{ f.quantidade_alunos.label }}</label>
-                      {{ f.quantidade_alunos }}
-                    </div>
-                  {% endif %}
-                  <div class="mb-2">
-                    <label class="form-label">{{ f.observacoes.label }}</label>
-                    {{ f.observacoes }}
-                  </div>
-                  <div class="mb-2">
-                    <label class="form-label">{{ f.com_problema.label }}</label>
-                    {% for opcao in f.com_problema %}
-                      <div class="form-check">
-                        {{ opcao.tag }}
-                        <label class="form-check-label" for="{{ opcao.id_for_label }}">{{ opcao.choice_label }}</label>
-                      </div>
-                    {% endfor %}
-                  </div>
-                {% endwith %}
-                <button class="btn btn-sm btn-success">Confirmar devolução</button>
-              </form>
+              <button class="btn-verde" data-bs-toggle="collapse" data-bs-target="#devolucao{{ ag.pk }}">Registrar devolução</button>
             {% endif %}
+          </div>
+
+          {% if not ag.mov.retirada_em %}
+            <form method="post" action="{% url 'reprovar' ag.pk %}" id="reprovar{{ ag.pk }}" class="collapse caixa-acao campo">
+              {% csrf_token %}
+              <label>{{ form_reprovar.motivo.label }}</label>
+              {{ form_reprovar.motivo }}
+              <button class="btn-indigo mt-2" style="background: var(--vermelho)">Confirmar reprovação</button>
+            </form>
+          {% else %}
+            <form method="post" action="{% url 'registrar_devolucao' ag.pk %}" id="devolucao{{ ag.pk }}" class="collapse caixa-acao campo">
+              {% csrf_token %}
+              {% with f=ag.form_devolucao %}
+                {% if ag.usa_laboratorio %}
+                  <div class="mb-2" style="max-width: 200px">
+                    <label>{{ f.quantidade_alunos.label }}</label>{{ f.quantidade_alunos }}
+                  </div>
+                {% endif %}
+                <div class="mb-2"><label>{{ f.observacoes.label }}</label>{{ f.observacoes }}</div>
+                <div class="mb-2">
+                  <label>{{ f.com_problema.label }}</label>
+                  {% for opcao in f.com_problema %}
+                    <div class="form-check">
+                      {{ opcao.tag }}
+                      <label class="form-check-label" for="{{ opcao.id_for_label }}" style="color: var(--texto)">{{ opcao.choice_label }}</label>
+                    </div>
+                  {% endfor %}
+                </div>
+              {% endwith %}
+              <button class="btn-verde">Confirmar devolução</button>
+            </form>
           {% endif %}
-        </div>
+        {% endif %}
       </div>
     {% empty %}
-      <div class="alert alert-light border">Nenhum agendamento neste dia.</div>
+      <div class="cartao-ag text-center" style="color: var(--texto-suave)">Nenhum agendamento neste dia.</div>
     {% endfor %}
   </div>
 
-  {# ---------------- Bloqueios ---------------- #}
+  {# ================= Lateral: calendário e bloqueios ================= #}
   <div class="col-lg-4">
-    <h5>Bloqueios do dia</h5>
-    <ul class="list-group mb-3">
-      {% for b in bloqueios %}
-        <li class="list-group-item d-flex justify-content-between align-items-center">
-          <span><strong>{{ b.aula.numero }}ª aula</strong> — {{ b.motivo }}</span>
-          <form method="post" action="{% url 'desbloquear' b.pk %}">
-            {% csrf_token %}
-            <button class="btn btn-sm btn-outline-secondary" title="Remover bloqueio">Remover</button>
-          </form>
-        </li>
-      {% empty %}
-        <li class="list-group-item text-muted">Nenhuma aula bloqueada.</li>
-      {% endfor %}
-    </ul>
+    <div class="lateral">
+      <div id="calendario" class="calendario mb-4"></div>
 
-    <div class="card mb-3">
-      <div class="card-body">
-        <h6 class="card-title">Bloquear aulas</h6>
-        <form method="post" action="{% url 'bloquear' %}">
-          {% csrf_token %}
-          {% with f=form_bloqueio %}
-            <div class="mb-2"><label class="form-label">{{ f.data.label }}</label>{{ f.data }}</div>
-            <div class="mb-2">
-              <label class="form-label">{{ f.aulas.label }}</label>
-              <div class="d-flex flex-wrap gap-3">
-                {% for opcao in f.aulas %}
-                  <div class="form-check">
-                    {{ opcao.tag }}
-                    <label class="form-check-label" for="{{ opcao.id_for_label }}">{{ forloop.counter }}ª</label>
-                  </div>
-                {% endfor %}
-              </div>
-            </div>
-            <div class="mb-2"><label class="form-label">{{ f.motivo.label }}</label>{{ f.motivo }}</div>
-          {% endwith %}
-          <button class="btn btn-sm btn-dark">Bloquear</button>
-        </form>
-      </div>
-    </div>
-
-    {% if proximos_bloqueios %}
-      <h6>Próximos bloqueios</h6>
-      <ul class="list-group small">
-        {% for b in proximos_bloqueios %}
-          <li class="list-group-item">
-            <a href="?data={{ b.data|date:'Y-m-d' }}">{{ b.data|date:"d/m/Y" }}</a> —
-            {{ b.aula.numero }}ª aula: {{ b.motivo }}
+      <div class="rotulo">Bloqueios do dia</div>
+      <ul class="lista-simples mb-4">
+        {% for b in bloqueios %}
+          <li>
+            <span>🔒 <strong>{{ b.aula.numero }}ª aula</strong> — {{ b.motivo }}</span>
+            <form method="post" action="{% url 'desbloquear' b.pk %}" class="m-0">
+              {% csrf_token %}
+              <button class="btn-mini" title="Remover bloqueio">Remover</button>
+            </form>
           </li>
+        {% empty %}
+          <li style="color: var(--texto-suave)">Nenhuma aula bloqueada.</li>
         {% endfor %}
       </ul>
-    {% endif %}
 
-    <div class="mt-4 small">
-      <a href="/admin/agendamentos/recurso/">Gerenciar recursos (status, patrimônio)</a>
+      <div class="rotulo">Bloquear aulas</div>
+      <form method="post" action="{% url 'bloquear' %}" class="campo">
+        {% csrf_token %}
+        {% with f=form_bloqueio %}
+          <div class="mb-2"><label>{{ f.data.label }}</label>{{ f.data }}</div>
+          <div class="mb-2">
+            <label>{{ f.aulas.label }}</label>
+            <div class="check-aulas">
+              {% for opcao in f.aulas %}
+                <label for="{{ opcao.id_for_label }}">{{ opcao.tag }}{{ forloop.counter }}ª</label>
+              {% endfor %}
+            </div>
+          </div>
+          <div class="mb-3"><label>{{ f.motivo.label }}</label>{{ f.motivo }}</div>
+        {% endwith %}
+        <button class="btn-indigo">Bloquear</button>
+      </form>
+
+      {% if proximos_bloqueios %}
+        <div class="rotulo mt-4">Próximos bloqueios</div>
+        <ul class="lista-simples">
+          {% for b in proximos_bloqueios %}
+            <li><span><a href="?data={{ b.data|date:'Y-m-d' }}">{{ b.data|date:"d/m" }}</a> · {{ b.aula.numero }}ª aula: {{ b.motivo }}</span></li>
+          {% endfor %}
+        </ul>
+      {% endif %}
+
+      <div class="mt-4 small"><a href="/admin/agendamentos/recurso/">Gerenciar recursos (status, patrimônio) ›</a></div>
     </div>
   </div>
 </div>
+{{ marcas|json_script:"marcas" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+  criarCalendario(document.getElementById("calendario"), {
+    selecionado: "{{ dia|date:'Y-m-d' }}",
+    hoje: "{{ hoje|date:'Y-m-d' }}",
+    marcas: JSON.parse(document.getElementById("marcas").textContent),
+    aoEscolher: function (iso) { window.location.href = "?data=" + iso; }
+  });
+  // Máscara dd/mm/aaaa no campo de data do bloqueio
+  document.querySelectorAll('[data-mascara="data"]').forEach(function (campo) {
+    campo.addEventListener("input", function () {
+      var n = campo.value.replace(/\D/g, "").slice(0, 8);
+      if (n.length > 4) n = n.slice(0, 2) + "/" + n.slice(2, 4) + "/" + n.slice(4);
+      else if (n.length > 2) n = n.slice(0, 2) + "/" + n.slice(2);
+      campo.value = n;
+    });
+  });
+</script>
 {% endblock %}

@@ -138,3 +138,7 @@ MAILERS = {
 from django.contrib.messages import constants as message_constants  # noqa: E402
 
 MESSAGE_TAGS = {message_constants.ERROR: "danger"}
+
+# Login do ADM (tela própria do site)
+LOGIN_URL = "entrar"
+LOGIN_REDIRECT_URL = "painel"

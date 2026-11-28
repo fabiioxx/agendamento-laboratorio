@@ -1,6 +1,4 @@
 """Painel do ADM: acompanhar o dia, retirada/devolução, reprovar e bloquear aulas."""
-from datetime import timedelta
-
 from django.contrib import messages
 from django.contrib.admin.views.decorators import staff_member_required
 from django.shortcuts import get_object_or_404, redirect, render
@@ -9,16 +7,19 @@ from django.views.decorators.http import require_POST
 
 from .forms import BloqueioForm, DevolucaoForm, ReprovarForm
 from .models import Agendamento, Bloqueio, Movimentacao, Recurso
-from .views import ler_data
+from .views import dia_padrao, ler_data, marcas_calendario
+
+# Só o ADM entra; quem não estiver logado vai para a nossa tela de login
+adm_required = staff_member_required(login_url="entrar")
 
 
 def voltar(dia):
     return redirect(f"/painel/?data={dia.isoformat()}")
 
 
-@staff_member_required
+@adm_required
 def painel(request):
-    dia = ler_data(request.GET.get("data")) or timezone.localdate()
+    dia = ler_data(request.GET.get("data")) or dia_padrao()
 
     agendamentos = (
         Agendamento.objects.filter(data=dia)
@@ -36,8 +37,9 @@ def painel(request):
 
     return render(request, "agendamentos/painel.html", {
         "dia": dia,
-        "anterior": dia - timedelta(days=1),
-        "proximo": dia + timedelta(days=1),
+        "hoje": timezone.localdate(),
+        "padrao": dia_padrao(),
+        "marcas": marcas_calendario(),
         "agendamentos": agendamentos,
         "bloqueios": Bloqueio.objects.filter(data=dia).select_related("aula"),
         "proximos_bloqueios": Bloqueio.objects.filter(data__gt=dia).select_related("aula")
@@ -55,7 +57,7 @@ def _agendamento_confirmado(request, pk):
     return ag, True
 
 
-@staff_member_required
+@adm_required
 @require_POST
 def registrar_retirada(request, pk):
     ag, ok = _agendamento_confirmado(request, pk)
@@ -70,7 +72,7 @@ def registrar_retirada(request, pk):
     return voltar(ag.data)
 
 
-@staff_member_required
+@adm_required
 @require_POST
 def registrar_devolucao(request, pk):
     ag, ok = _agendamento_confirmado(request, pk)
@@ -114,7 +116,7 @@ def registrar_devolucao(request, pk):
     return voltar(ag.data)
 
 
-@staff_member_required
+@adm_required
 @require_POST
 def reprovar(request, pk):
     ag, ok = _agendamento_confirmado(request, pk)
@@ -132,7 +134,7 @@ def reprovar(request, pk):
     return voltar(ag.data)
 
 
-@staff_member_required
+@adm_required
 @require_POST
 def cancelar(request, pk):
     ag, ok = _agendamento_confirmado(request, pk)
@@ -146,7 +148,7 @@ def cancelar(request, pk):
     return voltar(ag.data)
 
 
-@staff_member_required
+@adm_required
 @require_POST
 def bloquear(request):
     form = BloqueioForm(request.POST)
@@ -185,7 +187,7 @@ def bloquear(request):
     return voltar(data)
 
 
-@staff_member_required
+@adm_required
 @require_POST
 def desbloquear(request, pk):
     bloqueio = get_object_or_404(Bloqueio, pk=pk)

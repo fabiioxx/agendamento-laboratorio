@@ -45,6 +45,12 @@ class Recurso(models.Model):
         verbose_name = "Recurso"
         verbose_name_plural = "Recursos"
 
+    EMOJIS = {"LAB": "🔬", "PROJ": "📽️", "SOM": "🔊", "MIC": "🎤", "QUADRA": "🏀"}
+
+    @property
+    def emoji(self):
+        return self.EMOJIS.get(self.tipo, "📦")
+
     def __str__(self):
         if self.patrimonio:
             return f"{self.nome} (#{self.patrimonio})"

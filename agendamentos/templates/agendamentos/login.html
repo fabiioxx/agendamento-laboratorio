@@ -1,0 +1,92 @@
+{% extends "agendamentos/base.html" %}
+{% load static %}
+
+{% block titulo %}Entrar{% endblock %}
+
+{% block conteudo %}
+<div class="row g-4 justify-content-center align-items-stretch py-lg-3">
+  {# ---------- Lado esquerdo: identidade da escola ---------- #}
+  <div class="col-lg-6 d-none d-lg-block">
+    <div class="painel-indigo d-flex flex-column justify-content-between">
+      <div class="cartao-claro text-center p-3" style="background: #fff">
+        <img src="{% static 'agendamentos/img/logo.jpg' %}" alt="Logo EEFTI Sabino Vieira Cavalcante"
+             class="img-fluid" style="max-height: 230px">
+      </div>
+      <div class="position-relative" style="z-index: 1">
+        <div class="resumo-item">
+          <div class="ic">🔬</div>
+          <div><strong>Laboratório e equipamentos</strong><small>Acompanhe todos os agendamentos do dia</small></div>
+        </div>
+        <div class="resumo-item">
+          <div class="ic">📦</div>
+          <div><strong>Retiradas e devoluções</strong><small>Registre quem levou e quando devolveu</small></div>
+        </div>
+        <div class="resumo-item mb-0">
+          <div class="ic">🔒</div>
+          <div><strong>Bloqueios</strong><small>Reserve aulas para manutenção e eventos</small></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  {# ---------- Lado direito: formulário ---------- #}
+  <div class="col-lg-5 col-md-8">
+    <div class="d-flex flex-column justify-content-center h-100 px-lg-3">
+      <div class="titulo-pagina mb-4">
+        <div class="icone">🔐</div>
+        <div>
+          <h1>Área do ADM</h1>
+          <p>Entre com seu usuário e senha</p>
+        </div>
+      </div>
+
+      {% if form.non_field_errors %}
+        <div class="aviso danger">
+          <div>{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
+        </div>
+      {% elif next and not user.is_authenticated %}
+        <div class="aviso info">Faça login para acessar o painel.</div>
+      {% endif %}
+
+      <form method="post" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+
+        <div class="campo mb-3">
+          <label for="{{ form.username.id_for_label }}">{{ form.username.label }}</label>
+          {{ form.username }}
+          {% for erro in form.username.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+        </div>
+
+        <div class="campo mb-4">
+          <label for="{{ form.password.id_for_label }}">{{ form.password.label }}</label>
+          <div class="position-relative">
+            {{ form.password }}
+            <button type="button" id="ver-senha" class="btn-mini position-absolute top-50 end-0 translate-middle-y me-2"
+                    aria-label="Mostrar senha">Mostrar</button>
+          </div>
+          {% for erro in form.password.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+        </div>
+
+        <button type="submit" class="btn-amarelo w-100 justify-content-center">Entrar no painel <span aria-hidden="true">›</span></button>
+      </form>
+
+      <p class="mt-4 small text-center" style="color: var(--texto-suave)">
+        É professor? Você não precisa de login —
+        <a href="{% url 'novo_agendamento' %}">faça seu agendamento aqui</a>.
+      </p>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+  document.getElementById("ver-senha").addEventListener("click", function () {
+    var campo = document.getElementById("{{ form.password.id_for_label }}");
+    var mostrar = campo.type === "password";
+    campo.type = mostrar ? "text" : "password";
+    this.textContent = mostrar ? "Ocultar" : "Mostrar";
+  });
+</script>
+{% endblock %}

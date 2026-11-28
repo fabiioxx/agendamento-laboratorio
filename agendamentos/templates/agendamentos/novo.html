@@ -3,48 +3,234 @@
 {% block titulo %}Novo agendamento{% endblock %}
 
 {% block conteudo %}
-<div class="card mx-auto" style="max-width: 720px">
-  <div class="card-body">
-    <h4 class="card-title mb-3">Novo agendamento</h4>
-
-    {% if form.non_field_errors %}
-      <div class="alert alert-danger">
-        {% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}
-      </div>
-    {% endif %}
-
-    <form method="post" novalidate>
-      {% csrf_token %}
-
-      {% for campo in form %}
-        {% if campo.name == "serie_ano" %}
-          <div id="pedagogico" class="border rounded p-3 mb-3 bg-light">
-          <h6>Dados da aula no laboratório</h6>
-        {% endif %}
-
-        <div class="mb-3">
-          <label class="form-label" for="{{ campo.id_for_label }}">{{ campo.label }}</label>
-          {% if campo.name == "recursos" or campo.name == "aulas" %}
-            {% for opcao in campo %}
-              <div class="form-check">
-                {{ opcao.tag }}
-                <label class="form-check-label" for="{{ opcao.id_for_label }}">{{ opcao.choice_label }}</label>
-              </div>
-            {% empty %}
-              <div class="text-muted">Nenhuma opção cadastrada.</div>
-            {% endfor %}
-          {% else %}
-            {{ campo }}
-          {% endif %}
-          {% for erro in campo.errors %}<div class="text-danger small">{{ erro }}</div>{% endfor %}
-        </div>
-
-        {% if campo.name == "objetivo" %}</div>{% endif %}
-      {% endfor %}
-
-      <button type="submit" class="btn btn-primary">Confirmar agendamento</button>
-      <a href="{% url 'agenda' %}" class="btn btn-link">Voltar</a>
-    </form>
+<div class="titulo-pagina">
+  <div class="icone">⚛️</div>
+  <div>
+    <h1>Agendar laboratório e equipamentos</h1>
+    <p>Escolha o dia, as aulas e o que você vai usar</p>
   </div>
 </div>
+
+{% if form.non_field_errors %}
+  <div class="aviso danger">
+    <div>{% for erro in form.non_field_errors %}<div>{{ erro }}</div>{% endfor %}</div>
+  </div>
+{% endif %}
+
+<form method="post" novalidate id="form-agendamento">
+  {% csrf_token %}
+  <input type="hidden" name="data" id="id_data"
+         value="{{ form.data.value|date:'d/m/Y'|default:form.data.value|default:'' }}">
+
+  <div class="row g-4">
+    {# ================= Lado esquerdo: escolhas ================= #}
+    <div class="col-lg-7">
+      <div class="campo mb-4" style="max-width: 360px">
+        <label for="{{ form.solicitante.id_for_label }}">Seu nome</label>
+        {{ form.solicitante }}
+        {% for erro in form.solicitante.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+      </div>
+
+      <div class="row g-4">
+        <div class="col-md-7">
+          <div class="rotulo">1. Escolha o dia</div>
+          <div id="calendario" class="calendario"></div>
+          {% for erro in form.data.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+        </div>
+
+        <div class="col-md-5">
+          <div class="rotulo">2. Escolha as aulas <span class="text-nowrap">(pode marcar várias)</span></div>
+          <div class="pilulas" id="pilulas">
+            {% for a in aulas %}
+              <label class="pilula" data-aula="{{ a.pk }}">
+                <input type="checkbox" name="aulas" value="{{ a.pk }}" id="aula{{ a.pk }}"
+                       data-numero="{{ a.numero }}" data-inicio="{{ a.hora_inicio|time:'H:i' }}" data-fim="{{ a.hora_fim|time:'H:i' }}"
+                       {% if a.pk|stringformat:"s" in aulas_marcadas %}checked{% endif %}>
+                <span class="hora">{{ a.hora_inicio|time:"H:i" }}</span>
+                <span class="info">
+                  <strong>{{ a.numero }}ª aula</strong>
+                  <small class="estado">até {{ a.hora_fim|time:"H:i" }}</small>
+                </span>
+                <span class="marca-check">✓</span>
+              </label>
+            {% endfor %}
+          </div>
+          {% for erro in form.aulas.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+        </div>
+      </div>
+
+      <div class="rotulo mt-4">3. O que você vai usar?</div>
+      <div class="recursos" id="recursos">
+        {% for r in recursos %}
+          <label class="recurso" data-recurso="{{ r.pk }}">
+            <input type="checkbox" name="recursos" value="{{ r.pk }}" id="recurso{{ r.pk }}"
+                   data-nome="{{ r.nome }}" data-lab="{% if r.tipo == 'LAB' %}1{% endif %}"
+                   {% if r.pk|stringformat:"s" in recursos_marcados %}checked{% endif %}>
+            <span class="emoji">{{ r.emoji }}</span>
+            <strong>{{ r.nome }}</strong>
+            <small class="estado" data-padrao="{{ r.get_tipo_display }}">{{ r.get_tipo_display }}</small>
+          </label>
+        {% empty %}
+          <div class="text-muted">Nenhum recurso disponível no momento.</div>
+        {% endfor %}
+      </div>
+      {% for erro in form.recursos.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+
+      {% with tem_erro_lab=form.serie_ano.errors|add:form.disciplina.errors|add:form.tema.errors|add:form.objetivo.errors %}
+      <div class="bloco-lab mt-4" id="bloco-lab" {% if not tem_erro_lab %}hidden{% endif %}>
+        <h6>🔬 Sobre a aula no laboratório</h6>
+        <div class="row g-3">
+          <div class="col-sm-5 campo">
+            <label for="{{ form.serie_ano.id_for_label }}">{{ form.serie_ano.label }}</label>
+            {{ form.serie_ano }}
+            {% for erro in form.serie_ano.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+          </div>
+          <div class="col-sm-7 campo">
+            <label for="{{ form.disciplina.id_for_label }}">{{ form.disciplina.label }}</label>
+            {{ form.disciplina }}
+            {% for erro in form.disciplina.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+          </div>
+          <div class="col-12 campo">
+            <label for="{{ form.tema.id_for_label }}">{{ form.tema.label }}</label>
+            {{ form.tema }}
+            {% for erro in form.tema.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+          </div>
+          <div class="col-12 campo">
+            <label for="{{ form.objetivo.id_for_label }}">{{ form.objetivo.label }}</label>
+            {{ form.objetivo }}
+            {% for erro in form.objetivo.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
+          </div>
+        </div>
+      </div>
+      {% endwith %}
+    </div>
+
+    {# ================= Lado direito: resumo índigo ================= #}
+    <div class="col-lg-5">
+      <div class="painel-indigo position-sticky" style="top: 20px">
+        <div class="cartao-claro">
+          <small>Agendamento de</small>
+          <strong id="r-nome">{{ form.solicitante.value|default:"Seu nome" }}</strong>
+        </div>
+
+        <div class="resumo-item">
+          <div class="ic">📅</div>
+          <div><strong id="r-data"><span class="vazio">Escolha o dia</span></strong><small>Data</small></div>
+        </div>
+        <div class="resumo-item">
+          <div class="ic">🕒</div>
+          <div><strong id="r-aulas"><span class="vazio">Escolha as aulas</span></strong><small id="r-horario">Aulas</small></div>
+        </div>
+        <div class="resumo-item">
+          <div class="ic">🧰</div>
+          <div><strong id="r-recursos"><span class="vazio">Escolha os recursos</span></strong><small>Recursos</small></div>
+        </div>
+
+        <button type="submit" class="btn-amarelo mt-3" style="position: relative; z-index: 1">
+          Confirmar agendamento <span aria-hidden="true">›</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</form>
+
+{{ ocupacao|json_script:"ocupacao" }}
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  var OCUP = JSON.parse(document.getElementById("ocupacao").textContent);
+  var DIAS = ["Domingo", "Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado"];
+  var MESES = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho",
+               "agosto", "setembro", "outubro", "novembro", "dezembro"];
+
+  var campoData = document.getElementById("id_data");
+  var campoNome = document.getElementById("id_solicitante");
+  var aulas = Array.from(document.querySelectorAll('#pilulas input'));
+  var recursos = Array.from(document.querySelectorAll('#recursos input'));
+  var blocoLab = document.getElementById("bloco-lab");
+
+  function brParaIso(br) {
+    var p = (br || "").split("/");
+    return p.length === 3 ? p[2] + "-" + p[1] + "-" + p[0] : (/^\d{4}-\d{2}-\d{2}$/.test(br) ? br : null);
+  }
+  function isoParaBr(iso) { var p = iso.split("-"); return p[2] + "/" + p[1] + "/" + p[0]; }
+
+  var diaIso = brParaIso(campoData.value);
+
+  function atualizar() {
+    var ocup = (diaIso && OCUP[diaIso]) || { b: {}, r: {} };
+    var aulasMarcadas = [];
+
+    // Aulas: bloqueadas ficam indisponíveis
+    aulas.forEach(function (inp) {
+      var pilula = inp.closest(".pilula");
+      var estado = pilula.querySelector(".estado");
+      var motivo = ocup.b[inp.value];
+      inp.disabled = !!motivo;
+      if (motivo) inp.checked = false;
+      pilula.classList.toggle("indisponivel", !!motivo);
+      var reservados = (ocup.r[inp.value] || []).length;
+      estado.textContent = motivo ? "🔒 " + motivo
+        : reservados ? reservados + " recurso" + (reservados > 1 ? "s" : "") + " em uso" : "livre";
+      if (inp.checked) aulasMarcadas.push(inp);
+    });
+
+    // Recursos: ocupados em alguma das aulas marcadas ficam indisponíveis
+    var temLab = false, nomes = [];
+    recursos.forEach(function (inp) {
+      var cartao = inp.closest(".recurso");
+      var estado = cartao.querySelector(".estado");
+      var ocupadoEm = aulasMarcadas.filter(function (a) {
+        return (ocup.r[a.value] || []).indexOf(+inp.value) !== -1;
+      }).map(function (a) { return a.dataset.numero + "ª"; });
+      var ocupado = ocupadoEm.length > 0;
+      inp.disabled = ocupado;
+      if (ocupado) inp.checked = false;
+      cartao.classList.toggle("indisponivel", ocupado);
+      estado.textContent = ocupado ? "Ocupado na " + ocupadoEm.join(", ") + " aula" : estado.dataset.padrao;
+      if (inp.checked) { nomes.push(inp.dataset.nome); if (inp.dataset.lab) temLab = true; }
+    });
+
+    if (blocoLab) blocoLab.hidden = !temLab && !blocoLab.querySelector(".erro");
+
+    // Resumo
+    document.getElementById("r-nome").textContent = campoNome.value.trim() || "Seu nome";
+    if (diaIso) {
+      var d = new Date(diaIso + "T12:00:00");
+      document.getElementById("r-data").textContent =
+        DIAS[d.getDay()] + ", " + d.getDate() + " de " + MESES[d.getMonth()];
+    }
+    if (aulasMarcadas.length) {
+      document.getElementById("r-aulas").textContent =
+        aulasMarcadas.map(function (a) { return a.dataset.numero + "ª"; }).join(", ") + " aula";
+      document.getElementById("r-horario").textContent =
+        aulasMarcadas.map(function (a) { return a.dataset.inicio + "–" + a.dataset.fim; }).join(" · ");
+    } else {
+      document.getElementById("r-aulas").innerHTML = '<span class="vazio">Escolha as aulas</span>';
+      document.getElementById("r-horario").textContent = "Aulas";
+    }
+    document.getElementById("r-recursos").innerHTML = nomes.length
+      ? nomes.map(function (n) { return n.replace(/</g, "&lt;"); }).join(", ")
+      : '<span class="vazio">Escolha os recursos</span>';
+  }
+
+  criarCalendario(document.getElementById("calendario"), {
+    selecionado: diaIso,
+    hoje: "{{ hoje|date:'Y-m-d' }}",
+    bloquearPassado: true,
+    bloquearFimDeSemana: true,
+    aoEscolher: function (iso) {
+      diaIso = iso;
+      campoData.value = isoParaBr(iso);
+      atualizar();
+    }
+  });
+
+  document.getElementById("form-agendamento").addEventListener("change", atualizar);
+  campoNome.addEventListener("input", atualizar);
+  atualizar();
+})();
+</script>
 {% endblock %}

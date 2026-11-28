@@ -7,9 +7,17 @@ from .forms import AgendamentoForm
 from .models import Agendamento, Aula, Bloqueio, Recurso
 
 
+def dia_util(a_partir_de=1):
+    """Próximo dia de semana (seg-sex) a partir de hoje + N dias."""
+    d = timezone.localdate() + timedelta(days=a_partir_de)
+    while d.weekday() >= 5:
+        d += timedelta(days=1)
+    return d
+
+
 class AgendamentoFormTests(TestCase):
     def setUp(self):
-        self.amanha = timezone.localdate() + timedelta(days=1)
+        self.amanha = dia_util()
         self.aula = Aula.objects.get(numero=1)
         self.lab = Recurso.objects.create(nome="Laboratório", tipo=Recurso.Tipo.LABORATORIO)
         self.proj = Recurso.objects.create(nome="Projetor 1", tipo=Recurso.Tipo.PROJETOR)
@@ -31,6 +39,12 @@ class AgendamentoFormTests(TestCase):
         form = AgendamentoForm(self.dados(data=ontem.strftime("%d/%m/%Y")))
         self.assertFalse(form.is_valid())
         self.assertIn("data", form.errors)
+
+    def test_fim_de_semana_recusado(self):
+        sabado = timezone.localdate() + timedelta(days=(5 - timezone.localdate().weekday()) % 7 or 7)
+        form = AgendamentoForm(self.dados(data=sabado.strftime("%d/%m/%Y")))
+        self.assertFalse(form.is_valid())
+        self.assertIn("sábados e domingos", str(form.errors["data"]))
 
     def test_data_formato_americano_recusado(self):
         form = AgendamentoForm(self.dados(data="12/31/2030"))
@@ -108,7 +122,7 @@ class TelasTests(TestCase):
         self.assertContains(r, "Livre")
 
     def test_criar_pelo_site(self):
-        amanha = timezone.localdate() + timedelta(days=1)
+        amanha = dia_util()
         r = self.client.post("/novo/", {"solicitante": "Ana", "data": amanha.strftime("%d/%m/%Y"),
                                         "aulas": [self.aula.pk], "recursos": [self.proj.pk]})
         self.assertRedirects(r, f"/?data={amanha.isoformat()}")
@@ -118,14 +132,16 @@ class TelasTests(TestCase):
         self.assertContains(self.client.get("/novo/"), 'value="Ana"')
 
     def test_link_agendar_preenche_data_br_e_aula(self):
-        amanha = timezone.localdate() + timedelta(days=1)
+        amanha = dia_util()
         r = self.client.get(f"/novo/?data={amanha.isoformat()}&aula={self.aula.pk}")
         self.assertContains(r, f'value="{amanha:%d/%m/%Y}"')
-        self.assertContains(r, f'value="{self.aula.pk}" id="id_aulas_0" checked')
+        html = r.content.decode()
+        trecho = html[html.index(f'id="aula{self.aula.pk}"'):]
+        self.assertIn("checked", trecho[:trecho.index(">")])
 
     def test_agenda_aceita_data_br(self):
         r = self.client.get("/?data=25/12/2030")
-        self.assertContains(r, 'value="25/12/2030"')
+        self.assertContains(r, 'selecionado: "2030-12-25"')
         self.assertContains(r, "25 de Dezembro de 2030")
 
 
@@ -133,7 +149,7 @@ class PainelTests(TestCase):
     def setUp(self):
         from django.contrib.auth.models import User
         self.adm = User.objects.create_user("adm", password="x", is_staff=True)
-        self.hoje = timezone.localdate()
+        self.hoje = dia_util(0)
         self.aula1 = Aula.objects.get(numero=1)
         self.lab = Recurso.objects.create(nome="Lab Teste", tipo=Recurso.Tipo.LABORATORIO)
         self.proj = Recurso.objects.create(nome="Projetor Teste", tipo=Recurso.Tipo.PROJETOR)
@@ -147,7 +163,7 @@ class PainelTests(TestCase):
     def test_professor_nao_entra_no_painel(self):
         r = self.client.get("/painel/")
         self.assertEqual(r.status_code, 302)
-        self.assertIn("/admin/login/", r.url)
+        self.assertIn("/entrar/", r.url)
         r = self.client.post(f"/painel/{self.ag.pk}/cancelar/")
         self.assertEqual(r.status_code, 302)
         self.ag.refresh_from_db()
@@ -155,7 +171,7 @@ class PainelTests(TestCase):
 
     def test_painel_mostra_agendamentos(self):
         self.entrar()
-        r = self.client.get("/painel/")
+        r = self.client.get(f"/painel/?data={self.hoje.isoformat()}")
         self.assertContains(r, "Ana")
         self.assertContains(r, "Aguardando retirada")
 
@@ -248,3 +264,41 @@ class PainelTests(TestCase):
         self.client.logout()
         r = self.client.get(f"/?data={self.hoje.isoformat()}")
         self.assertNotContains(r, "Ana")
+
+
+class LoginTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        User.objects.create_user("adm", password="senha123", is_staff=True)
+        User.objects.create_user("comum", password="senha123")
+
+    def test_tela_de_login_abre(self):
+        r = self.client.get("/entrar/")
+        self.assertContains(r, "Área do ADM")
+        self.assertContains(r, "Entrar no painel")
+
+    def test_adm_entra_e_vai_para_o_painel(self):
+        r = self.client.post("/entrar/", {"username": "adm", "password": "senha123"})
+        self.assertRedirects(r, "/painel/")
+
+    def test_volta_para_a_pagina_pedida(self):
+        r = self.client.get("/painel/?data=2030-01-07")
+        self.assertRedirects(r, "/entrar/?next=/painel/%3Fdata%3D2030-01-07")
+        r = self.client.post("/entrar/", {"username": "adm", "password": "senha123",
+                                          "next": "/painel/?data=2030-01-07"})
+        self.assertRedirects(r, "/painel/?data=2030-01-07")
+
+    def test_senha_errada(self):
+        r = self.client.post("/entrar/", {"username": "adm", "password": "errada"})
+        self.assertContains(r, "Usuário ou senha incorretos.")
+
+    def test_usuario_que_nao_e_adm_nao_entra(self):
+        r = self.client.post("/entrar/", {"username": "comum", "password": "senha123"})
+        self.assertContains(r, "não tem acesso ao painel")
+        self.assertEqual(self.client.get("/painel/").status_code, 302)
+
+    def test_sair(self):
+        self.client.post("/entrar/", {"username": "adm", "password": "senha123"})
+        r = self.client.post("/sair/")
+        self.assertRedirects(r, "/")
+        self.assertEqual(self.client.get("/painel/").status_code, 302)

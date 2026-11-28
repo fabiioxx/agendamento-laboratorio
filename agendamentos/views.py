@@ -19,9 +19,58 @@ def ler_data(texto):
     return None
 
 
+def dia_padrao():
+    """Hoje, ou a próxima segunda-feira se hoje for fim de semana."""
+    dia = timezone.localdate()
+    while dia.weekday() >= 5:
+        dia += timedelta(days=1)
+    return dia
+
+
+def marcas_calendario(dias_antes=90, dias_depois=180):
+    """Para o calendário: quantos agendamentos e se há bloqueio em cada dia.
+
+    Formato: {"2026-12-05": {"n": 3, "b": true}, ...}
+    """
+    hoje = timezone.localdate()
+    inicio, fim = hoje - timedelta(days=dias_antes), hoje + timedelta(days=dias_depois)
+    marcas = {}
+    for d in (Agendamento.objects.filter(data__range=(inicio, fim),
+                                         status=Agendamento.Status.CONFIRMADO)
+              .values_list("data", flat=True)):
+        marcas.setdefault(d.isoformat(), {"n": 0, "b": False})["n"] += 1
+    for d in Bloqueio.objects.filter(data__range=(inicio, fim)).values_list("data", flat=True):
+        marcas.setdefault(d.isoformat(), {"n": 0, "b": False})["b"] = True
+    return marcas
+
+
+def ocupacao(dias_depois=180):
+    """Para o formulário: o que já está ocupado/bloqueado em cada dia e aula.
+
+    Formato: {"2026-12-05": {"b": {"3": "Formatação"}, "r": {"1": [2, 5]}}}
+      b = aulas bloqueadas (id da aula -> motivo)
+      r = recursos reservados (id da aula -> ids dos recursos)
+    """
+    hoje = timezone.localdate()
+    dados = {}
+    for b in Bloqueio.objects.filter(data__range=(hoje, hoje + timedelta(days=dias_depois))):
+        dia = dados.setdefault(b.data.isoformat(), {"b": {}, "r": {}})
+        dia["b"][str(b.aula_id)] = b.motivo
+    reservas = (Agendamento.recursos.through.objects
+                .filter(agendamento__data__range=(hoje, hoje + timedelta(days=dias_depois)),
+                        agendamento__status=Agendamento.Status.CONFIRMADO)
+                .values_list("agendamento__data", "agendamento__aulas", "recurso_id"))
+    for data, aula_id, recurso_id in reservas:
+        dia = dados.setdefault(data.isoformat(), {"b": {}, "r": {}})
+        lista = dia["r"].setdefault(str(aula_id), [])
+        if recurso_id not in lista:
+            lista.append(recurso_id)
+    return dados
+
+
 def agenda(request):
     """Mostra, para um dia, o que está agendado ou bloqueado em cada aula."""
-    dia = ler_data(request.GET.get("data")) or timezone.localdate()
+    dia = ler_data(request.GET.get("data")) or dia_padrao()
 
     agendamentos = (
         Agendamento.objects.filter(
@@ -46,9 +95,12 @@ def agenda(request):
 
     return render(request, "agendamentos/agenda.html", {
         "dia": dia,
-        "anterior": dia - timedelta(days=1),
-        "proximo": dia + timedelta(days=1),
+        "hoje": timezone.localdate(),
+        "padrao": dia_padrao(),
         "linhas": linhas,
+        "total_dia": len(confirmados),
+        "livres": sum(1 for l in linhas if not l["bloqueio"] and not l["agendamentos"]),
+        "marcas": marcas_calendario(),
     })
 
 
@@ -77,4 +129,14 @@ def novo_agendamento(request):
             inicial["aulas"] = [int(request.GET["aula"])]
         form = AgendamentoForm(initial=inicial)
 
-    return render(request, "agendamentos/novo.html", {"form": form})
+    return render(request, "agendamentos/novo.html", {
+        "form": form,
+        "aulas": form.fields["aulas"].queryset,
+        "recursos": form.fields["recursos"].queryset,
+        "aulas_marcadas": [str(v) for v in (form["aulas"].value() or [])],
+        "recursos_marcados": [str(v) for v in (form["recursos"].value() or [])],
+        "ocupacao": ocupacao(),
+        "hoje": timezone.localdate(),
+        "recursos_lab": list(Recurso.objects.filter(tipo=Recurso.Tipo.LABORATORIO)
+                             .values_list("pk", flat=True)),
+    })

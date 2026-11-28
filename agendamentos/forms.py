@@ -1,4 +1,5 @@
 from django import forms
+from django.contrib.auth.forms import AuthenticationForm
 from django.utils import timezone
 
 from .models import TURMAS, Agendamento, Aula, Bloqueio, Recurso
@@ -60,6 +61,8 @@ class AgendamentoForm(forms.ModelForm):
         data = self.cleaned_data["data"]
         if data < timezone.localdate():
             raise forms.ValidationError("Não é possível agendar em uma data passada.")
+        if data.weekday() >= 5:
+            raise forms.ValidationError("Não há aula aos sábados e domingos.")
         return data
 
     def clean(self):
@@ -147,3 +150,27 @@ class BloqueioForm(forms.Form):
         widget=forms.TextInput(attrs={"class": "form-control",
                                       "placeholder": "Ex.: manutenção, formatação, evento..."}),
     )
+
+
+class LoginADMForm(AuthenticationForm):
+    """Login do painel: só aceita usuários marcados como ADM (staff)."""
+
+    error_messages = {
+        "invalid_login": "Usuário ou senha incorretos.",
+        "inactive": "Esta conta está desativada.",
+        "nao_adm": "Esta conta não tem acesso ao painel do ADM.",
+    }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["username"].label = "Usuário"
+        self.fields["password"].label = "Senha"
+        self.fields["username"].widget.attrs.update(
+            {"class": "form-control", "placeholder": "Seu usuário", "autofocus": True})
+        self.fields["password"].widget.attrs.update(
+            {"class": "form-control", "placeholder": "Sua senha"})
+
+    def confirm_login_allowed(self, user):
+        super().confirm_login_allowed(user)
+        if not user.is_staff:
+            raise forms.ValidationError(self.error_messages["nao_adm"], code="nao_adm")
