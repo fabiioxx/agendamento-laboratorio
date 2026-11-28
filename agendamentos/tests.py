@@ -1,4 +1,4 @@
-from datetime import time, timedelta
+from datetime import timedelta
 
 from django.test import TestCase
 from django.utils import timezone
@@ -10,7 +10,7 @@ from .models import Agendamento, Aula, Bloqueio, Recurso
 class AgendamentoFormTests(TestCase):
     def setUp(self):
         self.amanha = timezone.localdate() + timedelta(days=1)
-        self.aula = Aula.objects.create(numero=1, hora_inicio=time(7), hora_fim=time(7, 50))
+        self.aula = Aula.objects.get(numero=1)
         self.lab = Recurso.objects.create(nome="Laboratório", tipo=Recurso.Tipo.LABORATORIO)
         self.proj = Recurso.objects.create(nome="Projetor 1", tipo=Recurso.Tipo.PROJETOR)
 
@@ -68,7 +68,7 @@ class AgendamentoFormTests(TestCase):
 
 class TelasTests(TestCase):
     def setUp(self):
-        self.aula = Aula.objects.create(numero=1, hora_inicio=time(7), hora_fim=time(7, 50))
+        self.aula = Aula.objects.get(numero=1)
         self.proj = Recurso.objects.create(nome="Projetor 1", tipo=Recurso.Tipo.PROJETOR)
 
     def test_agenda_abre(self):
