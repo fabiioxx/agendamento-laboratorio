@@ -1,11 +1,12 @@
 from datetime import datetime, timedelta
 
 from django.contrib import messages
+from django.db import transaction
 from django.shortcuts import redirect, render
 from django.utils import timezone
 
 from .forms import AgendamentoForm
-from .models import Agendamento, Aula, Bloqueio
+from .models import Agendamento, Aula, Bloqueio, Recurso
 
 
 def ler_data(texto):
@@ -53,9 +54,17 @@ def agenda(request):
 
 def novo_agendamento(request):
     if request.method == "POST":
-        form = AgendamentoForm(request.POST)
-        if form.is_valid():
-            agendamento = form.save()
+        # Conferir conflitos e salvar acontecem juntos, numa transação só.
+        # Assim, se dois professores confirmarem o mesmo recurso ao mesmo tempo,
+        # o segundo espera o primeiro terminar e então recebe o aviso de conflito.
+        with transaction.atomic():
+            ids = [i for i in request.POST.getlist("recursos") if i.isdigit()]
+            # Trava as linhas dos recursos escolhidos (efetivo em PostgreSQL/MySQL;
+            # no SQLite o modo IMMEDIATE já trava o banco inteiro)
+            list(Recurso.objects.select_for_update().filter(pk__in=ids))
+            form = AgendamentoForm(request.POST)
+            agendamento = form.save() if form.is_valid() else None
+        if agendamento:
             # Lembra o nome para preencher da próxima vez
             request.session["solicitante"] = agendamento.solicitante
             messages.success(request, "Agendamento confirmado!")
