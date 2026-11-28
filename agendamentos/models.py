@@ -1,4 +1,3 @@
-from django.conf import settings
 from django.db import models
 
 
@@ -58,12 +57,8 @@ class Agendamento(models.Model):
         REPROVADO = "REPR", "Reprovado"
         CANCELADO = "CANC", "Cancelado"
 
-    usuario = models.ForeignKey(
-        settings.AUTH_USER_MODEL,
-        on_delete=models.PROTECT,
-        related_name="agendamentos",
-        verbose_name="Solicitante",
-    )
+    # Por enquanto sem contas: o professor informa apenas o nome.
+    solicitante = models.CharField("Solicitante", max_length=150)
     data = models.DateField("Data")
     aula = models.ForeignKey(Aula, on_delete=models.PROTECT, verbose_name="Aula")
     recursos = models.ManyToManyField(
@@ -88,7 +83,7 @@ class Agendamento(models.Model):
         verbose_name_plural = "Agendamentos"
 
     def __str__(self):
-        return f"{self.data:%d/%m/%Y} - {self.aula.numero}ª aula - {self.usuario}"
+        return f"{self.data:%d/%m/%Y} - {self.aula.numero}ª aula - {self.solicitante}"
 
 
 class Movimentacao(models.Model):

@@ -1,8 +1,35 @@
 from django.contrib import admin
-from .models import Aula, Recurso, Agendamento, Movimentacao, Bloqueio
 
-admin.site.register(Aula)
-admin.site.register(Recurso)
-admin.site.register(Agendamento)
+from .models import Agendamento, Aula, Bloqueio, Movimentacao, Recurso
+
+
+@admin.register(Aula)
+class AulaAdmin(admin.ModelAdmin):
+    list_display = ["numero", "hora_inicio", "hora_fim"]
+
+
+@admin.register(Recurso)
+class RecursoAdmin(admin.ModelAdmin):
+    list_display = ["nome", "tipo", "patrimonio", "status"]
+    list_filter = ["tipo", "status"]
+    list_editable = ["status"]
+
+
+@admin.register(Agendamento)
+class AgendamentoAdmin(admin.ModelAdmin):
+    list_display = ["data", "aula", "solicitante", "lista_recursos", "status"]
+    list_filter = ["status", "data", "aula"]
+    search_fields = ["solicitante", "disciplina", "tema"]
+    date_hierarchy = "data"
+
+    @admin.display(description="Recursos")
+    def lista_recursos(self, obj):
+        return ", ".join(r.nome for r in obj.recursos.all())
+
+
 admin.site.register(Movimentacao)
-admin.site.register(Bloqueio)
+
+
+@admin.register(Bloqueio)
+class BloqueioAdmin(admin.ModelAdmin):
+    list_display = ["data", "aula", "motivo"]

@@ -1,0 +1,53 @@
+{% extends "agendamentos/base.html" %}
+
+{% block conteudo %}
+<div class="d-flex flex-wrap align-items-center gap-2 mb-3">
+  <a class="btn btn-outline-secondary" href="?data={{ anterior|date:'Y-m-d' }}">&larr;</a>
+  <form method="get" class="d-flex gap-2">
+    <input type="date" name="data" value="{{ dia|date:'Y-m-d' }}" class="form-control" onchange="this.form.submit()">
+  </form>
+  <a class="btn btn-outline-secondary" href="?data={{ proximo|date:'Y-m-d' }}">&rarr;</a>
+  <h4 class="ms-2 mb-0">{{ dia|date:"l, d \d\e F \d\e Y" }}</h4>
+</div>
+
+{% if not linhas %}
+  <div class="alert alert-warning">
+    Nenhuma aula cadastrada ainda. Cadastre as aulas em <a href="/admin/">/admin/</a>.
+  </div>
+{% else %}
+<div class="table-responsive">
+<table class="table table-bordered bg-white align-middle">
+  <thead class="table-light">
+    <tr><th style="width: 180px">Aula</th><th>Agendamentos</th><th style="width: 120px"></th></tr>
+  </thead>
+  <tbody>
+  {% for linha in linhas %}
+    <tr>
+      <td><strong>{{ linha.aula.numero }}ª aula</strong><br>
+        <small class="text-muted">{{ linha.aula.hora_inicio|time:"H:i" }} – {{ linha.aula.hora_fim|time:"H:i" }}</small></td>
+      {% if linha.bloqueio %}
+        <td class="table-secondary" colspan="2">Bloqueada: {{ linha.bloqueio.motivo }}</td>
+      {% else %}
+        <td>
+          {% for ag in linha.agendamentos %}
+            <div class="mb-1">
+              <strong>{{ ag.solicitante }}</strong> —
+              {% for r in ag.recursos.all %}<span class="badge text-bg-primary">{{ r.nome }}</span> {% endfor %}
+              {% if ag.disciplina %}<small class="text-muted">({{ ag.disciplina }}{% if ag.serie_ano %}, {{ ag.serie_ano }}{% endif %})</small>{% endif %}
+            </div>
+          {% empty %}
+            <span class="text-success">Livre</span>
+          {% endfor %}
+        </td>
+        <td class="text-center">
+          <a class="btn btn-sm btn-outline-primary"
+             href="{% url 'novo_agendamento' %}?data={{ dia|date:'Y-m-d' }}&aula={{ linha.aula.pk }}">Agendar</a>
+        </td>
+      {% endif %}
+    </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% endif %}
+{% endblock %}
