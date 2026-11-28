@@ -1,7 +1,7 @@
 from django import forms
 from django.utils import timezone
 
-from .models import Agendamento, Aula, Bloqueio, Recurso
+from .models import TURMAS, Agendamento, Aula, Bloqueio, Recurso
 
 FORMATO_DATA = "%d/%m/%Y"
 
@@ -45,9 +45,12 @@ class AgendamentoForm(forms.ModelForm):
         self.fields["recursos"].queryset = Recurso.objects.filter(
             status=Recurso.Status.DISPONIVEL
         )
+        self.fields["serie_ano"].choices = [("", "Selecione a turma")] + TURMAS
         for nome, campo in self.fields.items():
-            if nome not in self.CAMPOS_CHECKBOX:
-                campo.widget.attrs.setdefault("class", "form-control")
+            if nome in self.CAMPOS_CHECKBOX:
+                continue
+            css = "form-select" if isinstance(campo.widget, forms.Select) else "form-control"
+            campo.widget.attrs.setdefault("class", css)
 
     def clean_solicitante(self):
         # Normaliza espaços para evitar "Ana  Silva" e "Ana Silva" diferentes

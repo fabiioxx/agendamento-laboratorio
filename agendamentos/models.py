@@ -50,6 +50,14 @@ class Recurso(models.Model):
         return self.nome
 
 
+# Turmas da escola: 6º ao 9º ano, turmas A, B, C e D
+TURMAS = [
+    (f"{ano}º {turma}", f"{ano}º {turma}")
+    for ano in range(6, 10)
+    for turma in "ABCD"
+]
+
+
 class Agendamento(models.Model):
     """Uma reserva feita por um professor para uma data e uma ou mais aulas."""
 
@@ -67,7 +75,7 @@ class Agendamento(models.Model):
     )
 
     # Campos pedagógicos (só obrigatórios quando o Laboratório for escolhido)
-    serie_ano = models.CharField("Série/Ano", max_length=50, blank=True)
+    serie_ano = models.CharField("Série/Turma", max_length=50, blank=True, choices=TURMAS)
     disciplina = models.CharField("Disciplina", max_length=100, blank=True)
     tema = models.CharField("Tema/Conteúdo", max_length=200, blank=True)
     objetivo = models.TextField("Objetivo da aula", blank=True)

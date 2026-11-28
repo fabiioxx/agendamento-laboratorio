@@ -37,6 +37,13 @@ class AgendamentoFormTests(TestCase):
         self.assertFalse(form.is_valid())
         self.assertIn("dd/mm/aaaa", str(form.errors["data"]))
 
+    def test_turma_fora_da_lista_recusada(self):
+        form = AgendamentoForm(self.dados(
+            recursos=[self.lab.pk], serie_ano="5º A", disciplina="Ciências",
+            tema="Células", objetivo="Observar"))
+        self.assertFalse(form.is_valid())
+        self.assertIn("serie_ano", form.errors)
+
     def test_varias_aulas(self):
         aulas = list(Aula.objects.filter(numero__in=[1, 2, 3, 4]))
         form = AgendamentoForm(self.dados(aulas=[a.pk for a in aulas]))
