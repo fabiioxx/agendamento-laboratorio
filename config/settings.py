@@ -10,22 +10,40 @@ For the full list of settings and their values, see
 https://docs.djangoproject.com/en/6.1/ref/settings/
 """
 
+import os
 from pathlib import Path
+
+from django.core.exceptions import ImproperlyConfigured
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Configurações sensíveis ficam no arquivo .env (fora do Git).
+# Veja o modelo em .env.example.
+load_dotenv(BASE_DIR / ".env")
 
-# Quick-start development settings - unsuitable for production
-# See https://docs.djangoproject.com/en/6.1/howto/deployment/checklist/
 
-# SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-e7g&@&qfjwuqna@2u!@%ez+@5b3k0wvy)p$jthtl1@&hp^e8a3'
+def env_bool(nome, padrao=False):
+    return os.environ.get(nome, str(padrao)).strip().lower() in ("1", "true", "sim", "yes")
 
-# SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
 
-ALLOWED_HOSTS = []
+def env_lista(nome):
+    return [item.strip() for item in os.environ.get(nome, "").split(",") if item.strip()]
+
+
+SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")
+if not SECRET_KEY:
+    raise ImproperlyConfigured(
+        "Defina DJANGO_SECRET_KEY no arquivo .env (copie o .env.example e preencha)."
+    )
+
+# Desligado por padrão: só fica ligado se o .env disser DJANGO_DEBUG=True
+DEBUG = env_bool("DJANGO_DEBUG")
+
+# Ex.: DJANGO_ALLOWED_HOSTS=agendamento.escola.com.br,www.agendamento.escola.com.br
+ALLOWED_HOSTS = env_lista("DJANGO_ALLOWED_HOSTS")
+CSRF_TRUSTED_ORIGINS = env_lista("DJANGO_CSRF_TRUSTED_ORIGINS")
 
 
 # Application definition
@@ -43,6 +61,8 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Serve CSS, JS e imagens em produção
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
@@ -77,7 +97,8 @@ WSGI_APPLICATION = 'config.wsgi.application'
 DATABASES = {
     'default': {
         'ENGINE': 'django.db.backends.sqlite3',
-        'NAME': BASE_DIR / 'db.sqlite3',
+        # Na hospedagem, o banco pode ficar num disco persistente: DJANGO_DB_PATH=/dados/db.sqlite3
+        'NAME': os.environ.get("DJANGO_DB_PATH") or BASE_DIR / 'db.sqlite3',
         'OPTIONS': {
             # Cada gravação pega a trava do banco logo no início da transação:
             # dois agendamentos simultâneos esperam um pelo outro em vez de dar erro.
@@ -123,16 +144,39 @@ USE_TZ = True
 # https://docs.djangoproject.com/en/6.1/howto/static-files/
 
 STATIC_URL = 'static/'
+# Pasta onde o "collectstatic" junta os arquivos para a produção
+STATIC_ROOT = BASE_DIR / 'staticfiles'
+
+STORAGES = {
+    "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
+    "staticfiles": {"BACKEND": "whitenoise.storage.CompressedStaticFilesStorage"},
+}
+
+
+# Segurança em produção (site com HTTPS)
+# Liga automaticamente quando DEBUG está desligado; dá para forçar com DJANGO_HTTPS=False
+if env_bool("DJANGO_HTTPS", padrao=not DEBUG):
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_SSL_REDIRECT = True
+    # Hospedagens como Render/Railway entregam o HTTPS por um proxy na frente do Django
+    SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 30  # 30 dias
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
+    SECURE_HSTS_PRELOAD = True
 
 
 # Email
 # https://docs.djangoproject.com/en/6.1/topics/email/#topic-email-configuration
 
-MAILERS = {
-    'default': {
-        'BACKEND': 'django.core.mail.backends.console.EmailBackend',
-    },
-}
+# O site não envia e-mails. No computador de desenvolvimento, qualquer e-mail
+# do Django só aparece no terminal.
+if DEBUG:
+    MAILERS = {
+        'default': {
+            'BACKEND': 'django.core.mail.backends.console.EmailBackend',
+        },
+    }
 
 # Mensagens com as cores do Bootstrap
 from django.contrib.messages import constants as message_constants  # noqa: E402

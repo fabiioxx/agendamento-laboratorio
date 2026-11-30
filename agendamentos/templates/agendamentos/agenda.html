@@ -51,7 +51,7 @@
                 <div class="reserva{% if ag.pk == destaque %} meu{% endif %}">
                   {% if ag.pk == destaque %}<span class="selo-meu">✓ Seu agendamento</span>{% endif %}
                   <span class="quem">{{ ag.solicitante }}</span>
-                  {% if ag.disciplina %}<span class="det"> · {{ ag.serie_ano }} · {{ ag.disciplina }}</span>{% endif %}
+                  {% if ag.turma_disciplina %}<span class="det"> · {{ ag.turma_disciplina }}</span>{% endif %}
                   <div>{% for r in ag.recursos.all %}<span class="chip">{{ r.nome }}</span>{% endfor %}</div>
                 </div>
               {% empty %}

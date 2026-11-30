@@ -29,9 +29,9 @@
             <div class="fw-semibold" style="color: var(--indigo)">{{ ag.lista_aulas }}</div>
             <div class="fs-5 fw-semibold">{{ ag.solicitante }}</div>
             <div>{% for r in ag.recursos.all %}<span class="chip">{{ r.emoji }} {{ r.nome }}</span>{% endfor %}</div>
-            {% if ag.disciplina %}
+            {% if ag.turma_disciplina_tema or ag.objetivo %}
               <div class="small mt-2" style="color: var(--texto-suave)">
-                {{ ag.serie_ano }} · {{ ag.disciplina }} · {{ ag.tema }}
+                {{ ag.turma_disciplina_tema }}
                 {% if ag.objetivo %}<br>Objetivo: {{ ag.objetivo }}{% endif %}
               </div>
             {% endif %}

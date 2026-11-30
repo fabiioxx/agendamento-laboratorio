@@ -124,6 +124,16 @@ class Agendamento(models.Model):
     def usa_laboratorio(self):
         return any(r.tipo == Recurso.Tipo.LABORATORIO for r in self.recursos.all())
 
+    @property
+    def turma_disciplina(self):
+        """Ex.: "8º A · Ciências" (só o que estiver preenchido)."""
+        return " · ".join(p for p in [self.serie_ano, self.disciplina] if p)
+
+    @property
+    def turma_disciplina_tema(self):
+        """Ex.: "8º A · Ciências · Células" (só o que estiver preenchido)."""
+        return " · ".join(p for p in [self.serie_ano, self.disciplina, self.tema] if p)
+
     def lista_aulas(self):
         """Ex.: "1ª, 2ª, 3ª aula"."""
         if not self.pk:
