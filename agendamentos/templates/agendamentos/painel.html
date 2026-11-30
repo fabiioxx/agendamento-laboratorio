@@ -42,6 +42,11 @@
             {% endwith %}
             {% if ag.mov.retirada_em %}<div class="small mt-1" style="color: var(--texto-suave)">Retirada: {{ ag.mov.retirada_em|time:"H:i" }}</div>{% endif %}
             {% if ag.mov.devolucao_em %}<div class="small" style="color: var(--texto-suave)">Devolução: {{ ag.mov.devolucao_em|time:"H:i" }}</div>{% endif %}
+            <form method="post" action="{% url 'apagar' ag.pk %}" class="mt-2"
+                  onsubmit="return confirm('Apagar o agendamento de {{ ag.solicitante|escapejs }}? Isso não pode ser desfeito.')">
+              {% csrf_token %}
+              <button class="btn-apagar">Apagar</button>
+            </form>
           </div>
         </div>
 

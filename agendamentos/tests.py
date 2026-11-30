@@ -4,7 +4,7 @@ from django.test import TestCase
 from django.utils import timezone
 
 from .forms import AgendamentoForm
-from .models import Agendamento, Aula, Bloqueio, Recurso
+from .models import Agendamento, Aula, Bloqueio, Movimentacao, Recurso
 
 
 def dia_util(a_partir_de=1):
@@ -372,3 +372,57 @@ class EquipamentosTests(TestCase):
         self.mic.refresh_from_db()
         self.assertEqual(self.mic.nome, "Microfone sem fio")
         self.assertEqual(self.mic.patrimonio, "555")
+
+
+class ApagarTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.adm = User.objects.create_user("adm", password="x", is_staff=True)
+        self.dia = dia_util()
+        self.ag = Agendamento.objects.create(solicitante="Ana", data=self.dia)
+        self.ag.aulas.add(Aula.objects.get(numero=1))
+        self.ag.recursos.add(Recurso.objects.get(nome="Microfone"))
+
+    def test_adm_apaga(self):
+        self.client.force_login(self.adm)
+        r = self.client.post(f"/painel/{self.ag.pk}/apagar/", follow=True)
+        self.assertFalse(Agendamento.objects.filter(pk=self.ag.pk).exists())
+        self.assertContains(r, "Agendamento de Ana apagado.")
+
+    def test_apaga_junto_retirada_e_devolucao(self):
+        self.client.force_login(self.adm)
+        Movimentacao.objects.create(agendamento=self.ag, retirada_em=timezone.now())
+        self.client.post(f"/painel/{self.ag.pk}/apagar/")
+        self.assertFalse(Movimentacao.objects.exists())
+
+    def test_apagar_libera_o_recurso(self):
+        self.client.force_login(self.adm)
+        self.client.post(f"/painel/{self.ag.pk}/apagar/")
+        form = AgendamentoForm({"solicitante": "João", "data": self.dia.strftime("%d/%m/%Y"),
+                                "aulas": [Aula.objects.get(numero=1).pk],
+                                "recursos": [Recurso.objects.get(nome="Microfone").pk]})
+        self.assertTrue(form.is_valid(), form.errors)
+
+    def test_professor_nao_apaga(self):
+        r = self.client.post(f"/painel/{self.ag.pk}/apagar/")
+        self.assertEqual(r.status_code, 302)
+        self.assertTrue(Agendamento.objects.filter(pk=self.ag.pk).exists())
+
+    def test_nao_apaga_por_link(self):
+        """Apagar só por formulário (POST): abrir o endereço não apaga nada."""
+        self.client.force_login(self.adm)
+        r = self.client.get(f"/painel/{self.ag.pk}/apagar/")
+        self.assertEqual(r.status_code, 405)
+        self.assertTrue(Agendamento.objects.filter(pk=self.ag.pk).exists())
+
+    def test_botao_aparece_no_painel(self):
+        self.client.force_login(self.adm)
+        r = self.client.get(f"/painel/?data={self.dia.isoformat()}")
+        self.assertContains(r, f'action="/painel/{self.ag.pk}/apagar/"')
+
+
+class PilulaHorarioTests(TestCase):
+    def test_pilula_mostra_inicio_e_fim(self):
+        r = self.client.get("/novo/")
+        self.assertContains(r, '<span class="hora">07:00 – 07:50</span>')
+        self.assertContains(r, '<span class="hora">14:00 – 14:50</span>')

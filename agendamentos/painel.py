@@ -151,6 +151,17 @@ def cancelar(request, pk):
 
 @adm_required
 @require_POST
+def apagar(request, pk):
+    """Apaga o agendamento de vez (junto com a retirada/devolução, se houver)."""
+    ag = get_object_or_404(Agendamento, pk=pk)
+    data, nome = ag.data, ag.solicitante
+    ag.delete()
+    messages.success(request, f"Agendamento de {nome} apagado.")
+    return voltar(data)
+
+
+@adm_required
+@require_POST
 def bloquear(request):
     form = BloqueioForm(request.POST)
     if not form.is_valid():

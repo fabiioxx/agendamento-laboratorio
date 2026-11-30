@@ -22,6 +22,7 @@ urlpatterns = [
     path("painel/<int:pk>/devolucao/", painel.registrar_devolucao, name="registrar_devolucao"),
     path("painel/<int:pk>/reprovar/", painel.reprovar, name="reprovar"),
     path("painel/<int:pk>/cancelar/", painel.cancelar, name="cancelar"),
+    path("painel/<int:pk>/apagar/", painel.apagar, name="apagar"),
     path("painel/bloquear/", painel.bloquear, name="bloquear"),
     path("painel/bloqueio/<int:pk>/remover/", painel.desbloquear, name="desbloquear"),
 

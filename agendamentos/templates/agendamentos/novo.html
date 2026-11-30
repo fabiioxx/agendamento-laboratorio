@@ -31,13 +31,13 @@
       </div>
 
       <div class="row g-4">
-        <div class="col-md-7">
+        <div class="col-md-6">
           <div class="rotulo">Dia</div>
           <div id="calendario" class="calendario"></div>
           {% for erro in form.data.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
         </div>
 
-        <div class="col-md-5">
+        <div class="col-md-6">
           <div class="rotulo">Aulas</div>
           <div class="pilulas" id="pilulas">
             {% for a in aulas %}
@@ -45,10 +45,10 @@
                 <input type="checkbox" name="aulas" value="{{ a.pk }}" id="aula{{ a.pk }}"
                        data-numero="{{ a.numero }}" data-inicio="{{ a.hora_inicio|time:'H:i' }}" data-fim="{{ a.hora_fim|time:'H:i' }}"
                        {% if a.pk|stringformat:"s" in aulas_marcadas %}checked{% endif %}>
-                <span class="hora">{{ a.hora_inicio|time:"H:i" }}</span>
+                <span class="hora">{{ a.hora_inicio|time:"H:i" }} – {{ a.hora_fim|time:"H:i" }}</span>
                 <span class="info">
                   <strong>{{ a.numero }}ª aula</strong>
-                  <small class="estado">até {{ a.hora_fim|time:"H:i" }}</small>
+                  <small class="estado">livre</small>
                 </span>
                 <span class="marca-check">✓</span>
               </label>

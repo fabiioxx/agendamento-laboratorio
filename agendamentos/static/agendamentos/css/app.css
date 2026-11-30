@@ -158,8 +158,8 @@ a { color: var(--indigo); }
 /* ---------- Pílulas de aula (como os horários da referência) ---------- */
 .pilulas { display: flex; flex-direction: column; gap: 12px; }
 .pilula {
-  display: flex; align-items: center; gap: 14px;
-  background: #fff; border-radius: 999px; padding: 10px 20px 10px 10px;
+  display: flex; align-items: center; gap: 12px;
+  background: #fff; border-radius: 999px; padding: 10px 16px 10px 10px;
   box-shadow: var(--sombra); border: 2px solid transparent;
   cursor: pointer; transition: border-color .15s, background .15s, transform .1s;
   position: relative;
@@ -168,7 +168,7 @@ a { color: var(--indigo); }
 .pilula input { position: absolute; opacity: 0; pointer-events: none; }
 .pilula .hora {
   background: var(--indigo-suave); color: var(--indigo); font-weight: 600;
-  border-radius: 999px; padding: 8px 14px; font-size: .9rem; white-space: nowrap;
+  border-radius: 999px; padding: 8px 12px; font-size: .85rem; white-space: nowrap;
 }
 .pilula .info { flex: 1; min-width: 0; }
 .pilula .info strong { display: block; font-size: .95rem; }
@@ -300,6 +300,11 @@ a { color: var(--indigo); }
 .etiqueta.emuso { background: var(--indigo-claro); color: var(--indigo); }
 .etiqueta.devolvido { background: #ddf6ec; color: #0d7a52; }
 .etiqueta.outro { background: #f1f2f6; color: #6c7088; }
+.btn-apagar {
+  background: none; border: 0; padding: 2px 0; font-size: .78rem; font-weight: 500;
+  color: var(--texto-suave); text-decoration: underline; text-underline-offset: 3px;
+}
+.btn-apagar:hover { color: var(--vermelho); }
 .caixa-acao { background: var(--indigo-suave); border-radius: 18px; padding: 16px; margin-top: 14px; }
 
 .lateral { background: var(--indigo-suave); border-radius: var(--raio); padding: 24px; }
