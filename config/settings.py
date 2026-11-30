@@ -45,11 +45,15 @@ DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_lista("DJANGO_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env_lista("DJANGO_CSRF_TRUSTED_ORIGINS")
 
-# No Render, o endereço do site (ex.: agendamento.onrender.com) vem pronto nesta variável
-RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
-if RENDER_EXTERNAL_HOSTNAME:
-    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
-    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
+# Na Vercel, os endereços do site vêm prontos nestas variáveis:
+#   VERCEL_PROJECT_PRODUCTION_URL -> endereço principal (ex.: agendamento-laboratorio.vercel.app)
+#   VERCEL_URL                    -> endereço daquele deploy específico (prévias)
+NA_VERCEL = bool(os.environ.get("VERCEL"))
+for variavel in ("VERCEL_PROJECT_PRODUCTION_URL", "VERCEL_URL", "VERCEL_BRANCH_URL"):
+    endereco = os.environ.get(variavel)
+    if endereco:
+        ALLOWED_HOSTS.append(endereco)
+        CSRF_TRUSTED_ORIGINS.append(f"https://{endereco}")
 
 
 # Application definition
@@ -100,19 +104,39 @@ WSGI_APPLICATION = 'config.wsgi.application'
 # Database
 # https://docs.djangoproject.com/en/6.1/ref/settings/#databases
 
-DATABASES = {
-    'default': {
-        'ENGINE': 'django.db.backends.sqlite3',
-        # Na hospedagem, o banco pode ficar num disco persistente: DJANGO_DB_PATH=/dados/db.sqlite3
-        'NAME': os.environ.get("DJANGO_DB_PATH") or BASE_DIR / 'db.sqlite3',
-        'OPTIONS': {
-            # Cada gravação pega a trava do banco logo no início da transação:
-            # dois agendamentos simultâneos esperam um pelo outro em vez de dar erro.
-            'transaction_mode': 'IMMEDIATE',
-            'timeout': 20,
-        },
+# Em produção: PostgreSQL (Neon), pelo endereço em DATABASE_URL.
+# No computador de desenvolvimento: SQLite (arquivo db.sqlite3).
+DATABASE_URL = os.environ.get("DATABASE_URL")
+
+if DATABASE_URL:
+    import dj_database_url
+
+    DATABASES = {
+        "default": dj_database_url.parse(
+            DATABASE_URL,
+            # Serverless: cada requisição abre e fecha a conexão
+            conn_max_age=0,
+            ssl_require=not DEBUG,
+        )
     }
-}
+    # Necessário com o "pooler" do Neon (PgBouncer em modo transação)
+    DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
+elif NA_VERCEL:
+    # Na Vercel os arquivos são somente leitura: SQLite não funcionaria
+    raise ImproperlyConfigured("Na Vercel é obrigatório definir DATABASE_URL (banco Neon).")
+else:
+    DATABASES = {
+        'default': {
+            'ENGINE': 'django.db.backends.sqlite3',
+            'NAME': os.environ.get("DJANGO_DB_PATH") or BASE_DIR / 'db.sqlite3',
+            'OPTIONS': {
+                # Cada gravação pega a trava do banco logo no início da transação:
+                # dois agendamentos simultâneos esperam um pelo outro em vez de dar erro.
+                'transaction_mode': 'IMMEDIATE',
+                'timeout': 20,
+            },
+        }
+    }
 
 
 # Password validation

@@ -40,12 +40,12 @@ O controle era feito no papel e na conversa: dois professores marcavam o mesmo p
 ## Destaques técnicos
 
 - **Conflitos validados no servidor:** o mesmo recurso não pode ser reservado duas vezes na mesma aula; aulas bloqueadas, datas passadas e fins de semana são recusados.
-- **Proteção contra reserva simultânea:** a conferência de conflitos e a gravação acontecem na mesma transação, com `select_for_update` nos recursos e SQLite em modo `IMMEDIATE`. Se dois professores confirmarem o mesmo projetor no mesmo instante, um é confirmado e o outro recebe o aviso de conflito.
+- **Proteção contra reserva simultânea:** a conferência de conflitos e a gravação acontecem na mesma transação, com `select_for_update` nos recursos (trava de linha no PostgreSQL; no SQLite, modo `IMMEDIATE`). Se dois professores confirmarem o mesmo projetor no mesmo instante, um é confirmado e o outro recebe o aviso de conflito.
 - **Modelagem:** um agendamento tem várias aulas e vários recursos (`ManyToManyField`); retirada e devolução ficam em um modelo próprio (`Movimentacao`).
 - **Migrations de dados** cadastram as 7 aulas do turno integral e os recursos iniciais.
 - **Front-end sem framework JS:** calendário, resumo ao vivo e indisponibilidade dos recursos em JavaScript puro, com CSS próprio sobre o grid do Bootstrap.
 - **42 testes automatizados** cobrindo regras de agendamento, painel, login e equipamentos.
-- **Pronto para produção:** configuração por variáveis de ambiente, arquivos estáticos com WhiteNoise e `manage.py check --deploy` sem alertas.
+- **Pronto para produção:** configuração por variáveis de ambiente, PostgreSQL em produção e SQLite no desenvolvimento, e `manage.py check --deploy` sem alertas.
 
 ### Decisões de projeto
 - **Professores sem conta:** a escola troca muito de professor e o objetivo era não exigir cadastro. Se houver abuso, o modelo permite migrar para contas depois.
@@ -54,10 +54,10 @@ O controle era feito no papel e na conversa: dois professores marcavam o mesmo p
 ## Tecnologias
 
 - Python 3.14 e Django 6.1
-- SQLite
+- PostgreSQL (Neon) em produção, SQLite no desenvolvimento
 - HTML, CSS e JavaScript (Bootstrap 5 para o grid)
-- WhiteNoise, python-dotenv e Gunicorn
-- Hospedagem no Render
+- WhiteNoise, python-dotenv, psycopg e dj-database-url
+- Hospedagem na Vercel
 
 ## Como rodar
 
@@ -106,12 +106,13 @@ python manage.py test agendamentos
 
 ## Hospedagem
 
-O projeto está configurado para o [Render](https://render.com) pelo arquivo [`render.yaml`](render.yaml):
+Publicado na [Vercel](https://vercel.com) com banco PostgreSQL no [Neon](https://neon.tech):
 
-- **Deploy automático:** cada push na branch `main` publica a versão nova.
-- **Banco SQLite em disco persistente** (`/var/data`), que não se perde entre deploys.
-- **Chave secreta gerada pelo próprio Render**; HTTPS obrigatório.
-- As migrations rodam na inicialização do serviço, quando o disco já está montado.
+- **Deploy automático:** cada push na branch `main` publica a versão nova; outras branches ganham um endereço de prévia.
+- **Configuração zero:** a Vercel detecta o Django pelo `manage.py`, roda o `collectstatic` no build e serve CSS e imagens pela CDN.
+- **Dois bancos, mesmo código:** com `DATABASE_URL` definido, o Django usa o PostgreSQL; sem ele, usa o SQLite local. Na Vercel, a ausência de `DATABASE_URL` gera erro em vez de cair num banco que se perderia.
+- **Migrations** são aplicadas no Neon a partir da máquina de desenvolvimento:
+  `DATABASE_URL=... python manage.py migrate`
 
 ## Variáveis de ambiente
 
@@ -122,7 +123,8 @@ O projeto está configurado para o [Render](https://render.com) pelo arquivo [`r
 | `DJANGO_HTTPS` | Cookies seguros, redirecionamento para HTTPS e HSTS | o contrário de `DJANGO_DEBUG` |
 | `DJANGO_ALLOWED_HOSTS` | Domínios do site, separados por vírgula | vazio |
 | `DJANGO_CSRF_TRUSTED_ORIGINS` | Endereços completos do site (`https://...`) | vazio |
-| `DJANGO_DB_PATH` | Caminho do banco SQLite em disco persistente | `db.sqlite3` na raiz |
+| `DATABASE_URL` | Endereço do PostgreSQL. Sem ele, usa SQLite | vazio |
+| `DJANGO_DB_PATH` | Caminho do arquivo SQLite | `db.sqlite3` na raiz |
 
 ## Estrutura
 
