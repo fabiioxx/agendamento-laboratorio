@@ -42,11 +42,6 @@
             {% endwith %}
             {% if ag.mov.retirada_em %}<div class="small mt-1" style="color: var(--texto-suave)">Retirada: {{ ag.mov.retirada_em|time:"H:i" }}</div>{% endif %}
             {% if ag.mov.devolucao_em %}<div class="small" style="color: var(--texto-suave)">Devolução: {{ ag.mov.devolucao_em|time:"H:i" }}</div>{% endif %}
-            <form method="post" action="{% url 'apagar' ag.pk %}" class="mt-2"
-                  onsubmit="return confirm('Apagar o agendamento de {{ ag.solicitante|escapejs }}? Isso não pode ser desfeito.')">
-              {% csrf_token %}
-              <button class="btn-apagar">Apagar</button>
-            </form>
           </div>
         </div>
 
@@ -61,8 +56,8 @@
         {% endif %}
 
         {# ---- Ações ---- #}
-        {% if ag.status == 'CONF' and not ag.mov.devolucao_em %}
-          <div class="d-flex flex-wrap gap-2 mt-3">
+        <div class="d-flex flex-wrap gap-2 mt-3 align-items-center">
+          {% if ag.status == 'CONF' and not ag.mov.devolucao_em %}
             {% if not ag.mov.retirada_em %}
               <form method="post" action="{% url 'registrar_retirada' ag.pk %}">
                 {% csrf_token %}
@@ -70,14 +65,32 @@
               </form>
               <button class="btn-contorno perigo" data-bs-toggle="collapse" data-bs-target="#reprovar{{ ag.pk }}">Reprovar</button>
               <form method="post" action="{% url 'cancelar' ag.pk %}"
-                    onsubmit="return confirm('Cancelar o agendamento de {{ ag.solicitante|escapejs }}?')">
+                    data-confirmar="Cancelar o agendamento de {{ ag.solicitante }}?"
+                    data-confirmar-detalhe="O agendamento fica no histórico como cancelado e o recurso volta a ficar livre."
+                    data-confirmar-botao="Cancelar agendamento">
                 {% csrf_token %}
                 <button class="btn-contorno">Cancelar</button>
               </form>
             {% else %}
               <button class="btn-verde" data-bs-toggle="collapse" data-bs-target="#devolucao{{ ag.pk }}">Registrar devolução</button>
             {% endif %}
-          </div>
+          {% endif %}
+          <form method="post" action="{% url 'apagar' ag.pk %}" class="ms-auto"
+                data-confirmar="Apagar o agendamento de {{ ag.solicitante }}?"
+                data-confirmar-detalhe="Ele some de vez, junto com a retirada e a devolução. Isso não pode ser desfeito."
+                data-confirmar-botao="Apagar" data-confirmar-perigo>
+            {% csrf_token %}
+            <button class="btn-perigo" title="Apagar agendamento">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+                   stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/>
+              </svg>
+              Apagar
+            </button>
+          </form>
+        </div>
+
+        {% if ag.status == 'CONF' and not ag.mov.devolucao_em %}
 
           {% if not ag.mov.retirada_em %}
             <form method="post" action="{% url 'reprovar' ag.pk %}" id="reprovar{{ ag.pk }}" class="collapse caixa-acao campo">

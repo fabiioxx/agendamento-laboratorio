@@ -50,7 +50,51 @@
   </div>
   <footer class="rodape"><em>Crescendo com você!</em></footer>
 
+  {# Janela de confirmação: usada por qualquer formulário com data-confirmar="..." #}
+  <div class="modal fade" id="modal-confirmar" tabindex="-1" aria-labelledby="confirmar-titulo" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content confirmar">
+        <div class="confirmar-icone" id="confirmar-icone" aria-hidden="true">?</div>
+        <h2 class="confirmar-titulo" id="confirmar-titulo"></h2>
+        <p class="confirmar-detalhe" id="confirmar-detalhe"></p>
+        <div class="d-flex gap-2 justify-content-end flex-wrap">
+          <button type="button" class="btn-contorno" data-bs-dismiss="modal">Voltar</button>
+          <button type="button" class="btn-indigo" id="confirmar-ok">Confirmar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+    (function () {
+      var el = document.getElementById("modal-confirmar");
+      var modal = new bootstrap.Modal(el);
+      var ok = document.getElementById("confirmar-ok");
+      var pendente = null;
+
+      document.addEventListener("submit", function (e) {
+        var form = e.target;
+        if (!form.dataset.confirmar) return;
+        e.preventDefault();
+        pendente = form;
+        var perigo = form.hasAttribute("data-confirmar-perigo");
+        document.getElementById("confirmar-titulo").textContent = form.dataset.confirmar;
+        document.getElementById("confirmar-detalhe").textContent = form.dataset.confirmarDetalhe || "";
+        document.getElementById("confirmar-icone").textContent = perigo ? "!" : "?";
+        el.classList.toggle("perigo", perigo);
+        ok.textContent = form.dataset.confirmarBotao || "Confirmar";
+        modal.show();
+      });
+
+      ok.addEventListener("click", function () {
+        if (!pendente) return;
+        ok.disabled = true;
+        pendente.submit();   // envia sem passar de novo pela confirmação
+      });
+      el.addEventListener("hidden.bs.modal", function () { pendente = null; ok.disabled = false; });
+    })();
+  </script>
   <script src="{% static 'agendamentos/js/calendario.js' %}"></script>
   {% block scripts %}{% endblock %}
 </body>
