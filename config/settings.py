@@ -45,6 +45,12 @@ DEBUG = env_bool("DJANGO_DEBUG")
 ALLOWED_HOSTS = env_lista("DJANGO_ALLOWED_HOSTS")
 CSRF_TRUSTED_ORIGINS = env_lista("DJANGO_CSRF_TRUSTED_ORIGINS")
 
+# No Render, o endereço do site (ex.: agendamento.onrender.com) vem pronto nesta variável
+RENDER_EXTERNAL_HOSTNAME = os.environ.get("RENDER_EXTERNAL_HOSTNAME")
+if RENDER_EXTERNAL_HOSTNAME:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{RENDER_EXTERNAL_HOSTNAME}")
+
 
 # Application definition
 

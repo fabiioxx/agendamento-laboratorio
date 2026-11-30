@@ -56,7 +56,8 @@ O controle era feito no papel e na conversa: dois professores marcavam o mesmo p
 - Python 3.14 e Django 6.1
 - SQLite
 - HTML, CSS e JavaScript (Bootstrap 5 para o grid)
-- WhiteNoise e python-dotenv
+- WhiteNoise, python-dotenv e Gunicorn
+- Hospedagem no Render
 
 ## Como rodar
 
@@ -102,6 +103,15 @@ Acesse http://127.0.0.1:8000. O painel do ADM fica em **Área do ADM** (`/entrar
 ```bash
 python manage.py test agendamentos
 ```
+
+## Hospedagem
+
+O projeto está configurado para o [Render](https://render.com) pelo arquivo [`render.yaml`](render.yaml):
+
+- **Deploy automático:** cada push na branch `main` publica a versão nova.
+- **Banco SQLite em disco persistente** (`/var/data`), que não se perde entre deploys.
+- **Chave secreta gerada pelo próprio Render**; HTTPS obrigatório.
+- As migrations rodam na inicialização do serviço, quando o disco já está montado.
 
 ## Variáveis de ambiente
 
