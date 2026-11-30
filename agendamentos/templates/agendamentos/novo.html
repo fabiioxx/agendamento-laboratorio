@@ -6,8 +6,7 @@
 <div class="titulo-pagina">
   <div class="icone">⚛️</div>
   <div>
-    <h1>Agendar laboratório e equipamentos</h1>
-    <p>Escolha o dia, as aulas e o que você vai usar</p>
+    <h1>Novo agendamento</h1>
   </div>
 </div>
 
@@ -33,13 +32,13 @@
 
       <div class="row g-4">
         <div class="col-md-7">
-          <div class="rotulo">1. Escolha o dia</div>
+          <div class="rotulo">Dia</div>
           <div id="calendario" class="calendario"></div>
           {% for erro in form.data.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
         </div>
 
         <div class="col-md-5">
-          <div class="rotulo">2. Escolha as aulas <span class="text-nowrap">(pode marcar várias)</span></div>
+          <div class="rotulo">Aulas</div>
           <div class="pilulas" id="pilulas">
             {% for a in aulas %}
               <label class="pilula" data-aula="{{ a.pk }}">
@@ -59,7 +58,7 @@
         </div>
       </div>
 
-      <div class="rotulo mt-4">3. O que você vai usar?</div>
+      <div class="rotulo mt-4">Recursos</div>
       <div class="recursos" id="recursos">
         {% for r in recursos %}
           <label class="recurso" data-recurso="{{ r.pk }}">
@@ -68,7 +67,7 @@
                    {% if r.pk|stringformat:"s" in recursos_marcados %}checked{% endif %}>
             <span class="emoji">{{ r.emoji }}</span>
             <strong>{{ r.nome }}</strong>
-            <small class="estado" data-padrao="{{ r.get_tipo_display }}">{{ r.get_tipo_display }}</small>
+            <small class="estado"></small>
           </label>
         {% empty %}
           <div class="text-muted">Nenhum recurso disponível no momento.</div>
@@ -78,7 +77,7 @@
 
       {% with tem_erro_lab=form.serie_ano.errors|add:form.disciplina.errors|add:form.tema.errors|add:form.objetivo.errors %}
       <div class="bloco-lab mt-4" id="bloco-lab" {% if not tem_erro_lab %}hidden{% endif %}>
-        <h6>🔬 Sobre a aula no laboratório</h6>
+        <h6>Dados da aula no laboratório</h6>
         <div class="row g-3">
           <div class="col-sm-5 campo">
             <label for="{{ form.serie_ano.id_for_label }}">{{ form.serie_ano.label }}</label>
@@ -115,19 +114,19 @@
 
         <div class="resumo-item">
           <div class="ic">📅</div>
-          <div><strong id="r-data"><span class="vazio">Escolha o dia</span></strong><small>Data</small></div>
+          <div><strong id="r-data"><span class="vazio">—</span></strong><small>Data</small></div>
         </div>
         <div class="resumo-item">
           <div class="ic">🕒</div>
-          <div><strong id="r-aulas"><span class="vazio">Escolha as aulas</span></strong><small id="r-horario">Aulas</small></div>
+          <div><strong id="r-aulas"><span class="vazio">—</span></strong><small id="r-horario">Aulas</small></div>
         </div>
         <div class="resumo-item">
           <div class="ic">🧰</div>
-          <div><strong id="r-recursos"><span class="vazio">Escolha os recursos</span></strong><small>Recursos</small></div>
+          <div><strong id="r-recursos"><span class="vazio">—</span></strong><small>Recursos</small></div>
         </div>
 
         <button type="submit" class="btn-amarelo mt-3" style="position: relative; z-index: 1">
-          Confirmar agendamento <span aria-hidden="true">›</span>
+          Confirmar agendamento
         </button>
       </div>
     </div>
@@ -173,7 +172,7 @@
       pilula.classList.toggle("indisponivel", !!motivo);
       var reservados = (ocup.r[inp.value] || []).length;
       estado.textContent = motivo ? "🔒 " + motivo
-        : reservados ? reservados + " recurso" + (reservados > 1 ? "s" : "") + " em uso" : "livre";
+        : reservados ? reservados + " em uso" : "livre";
       if (inp.checked) aulasMarcadas.push(inp);
     });
 
@@ -189,7 +188,7 @@
       inp.disabled = ocupado;
       if (ocupado) inp.checked = false;
       cartao.classList.toggle("indisponivel", ocupado);
-      estado.textContent = ocupado ? "Ocupado na " + ocupadoEm.join(", ") + " aula" : estado.dataset.padrao;
+      estado.textContent = ocupado ? "Ocupado na " + ocupadoEm.join(", ") + " aula" : "";
       if (inp.checked) { nomes.push(inp.dataset.nome); if (inp.dataset.lab) temLab = true; }
     });
 
@@ -208,12 +207,12 @@
       document.getElementById("r-horario").textContent =
         aulasMarcadas.map(function (a) { return a.dataset.inicio + "–" + a.dataset.fim; }).join(" · ");
     } else {
-      document.getElementById("r-aulas").innerHTML = '<span class="vazio">Escolha as aulas</span>';
+      document.getElementById("r-aulas").innerHTML = '<span class="vazio">—</span>';
       document.getElementById("r-horario").textContent = "Aulas";
     }
     document.getElementById("r-recursos").innerHTML = nomes.length
       ? nomes.map(function (n) { return n.replace(/</g, "&lt;"); }).join(", ")
-      : '<span class="vazio">Escolha os recursos</span>';
+      : '<span class="vazio">—</span>';
   }
 
   criarCalendario(document.getElementById("calendario"), {

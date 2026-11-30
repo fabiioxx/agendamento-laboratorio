@@ -5,7 +5,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from .forms import BloqueioForm, DevolucaoForm, ReprovarForm
+from .forms import BloqueioForm, DevolucaoForm, RecursoForm, ReprovarForm
 from .models import Agendamento, Bloqueio, Movimentacao, Recurso
 from .views import dia_padrao, ler_data, marcas_calendario
 
@@ -46,6 +46,7 @@ def painel(request):
                                               .order_by("data", "aula__numero")[:20],
         "form_reprovar": ReprovarForm(),
         "form_bloqueio": BloqueioForm(initial={"data": dia}),
+        "qtd_problema": Recurso.objects.exclude(status=Recurso.Status.DISPONIVEL).count(),
     })
 
 
@@ -195,3 +196,83 @@ def desbloquear(request, pk):
     bloqueio.delete()
     messages.success(request, "Bloqueio removido.")
     return voltar(data)
+
+
+# ---------------------------------------------------------------------------
+# Equipamentos
+# ---------------------------------------------------------------------------
+
+def _voltar_equipamentos():
+    return redirect("equipamentos")
+
+
+@adm_required
+def equipamentos(request):
+    # Com problema primeiro, depois em ordem alfabética
+    recursos = sorted(Recurso.objects.all(),
+                      key=lambda r: (r.status == Recurso.Status.DISPONIVEL, r.nome.lower()))
+    for r in recursos:
+        r.form_edicao = RecursoForm(instance=r, prefix=f"r{r.pk}")
+    return render(request, "agendamentos/equipamentos.html", {
+        "recursos": recursos,
+        "com_problema": [r for r in recursos if r.status != Recurso.Status.DISPONIVEL],
+        "qtd_problema": sum(1 for r in recursos if r.status != Recurso.Status.DISPONIVEL),
+        "form_novo": RecursoForm(prefix="novo"),
+        "Status": Recurso.Status,
+    })
+
+
+def _mostrar_erros(request, form):
+    for erros in form.errors.values():
+        for erro in erros:
+            messages.error(request, erro)
+
+
+@adm_required
+@require_POST
+def recurso_novo(request):
+    form = RecursoForm(request.POST, prefix="novo")
+    if form.is_valid():
+        recurso = form.save()
+        messages.success(request, f"{recurso.nome} cadastrado.")
+    else:
+        _mostrar_erros(request, form)
+    return _voltar_equipamentos()
+
+
+@adm_required
+@require_POST
+def recurso_editar(request, pk):
+    recurso = get_object_or_404(Recurso, pk=pk)
+    form = RecursoForm(request.POST, instance=recurso, prefix=f"r{pk}")
+    if form.is_valid():
+        form.save()
+        messages.success(request, f"{recurso.nome} atualizado.")
+    else:
+        _mostrar_erros(request, form)
+    return _voltar_equipamentos()
+
+
+@adm_required
+@require_POST
+def recurso_status(request, pk):
+    recurso = get_object_or_404(Recurso, pk=pk)
+    novo = request.POST.get("status")
+    if novo not in Recurso.Status.values:
+        messages.error(request, "Status inválido.")
+        return _voltar_equipamentos()
+
+    recurso.status = novo
+    recurso.save(update_fields=["status"])
+
+    if novo == Recurso.Status.DISPONIVEL:
+        messages.success(request, f"{recurso.nome} está disponível para agendamento de novo.")
+    else:
+        aviso = f"{recurso.nome} marcado como {recurso.get_status_display().lower()} e não aparece mais para agendar."
+        futuros = Agendamento.objects.filter(
+            data__gte=timezone.localdate(), status=Agendamento.Status.CONFIRMADO, recursos=recurso,
+        ).count()
+        if futuros:
+            aviso += f" Atenção: há {futuros} agendamento(s) futuro(s) com ele."
+        messages.warning(request, aviso)
+    return _voltar_equipamentos()

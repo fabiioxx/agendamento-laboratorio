@@ -7,24 +7,10 @@
 <div class="row g-4 justify-content-center align-items-stretch py-lg-3">
   {# ---------- Lado esquerdo: identidade da escola ---------- #}
   <div class="col-lg-6 d-none d-lg-block">
-    <div class="painel-indigo d-flex flex-column justify-content-between">
-      <div class="cartao-claro text-center p-3" style="background: #fff">
+    <div class="painel-indigo d-flex align-items-center">
+      <div class="cartao-claro text-center p-3 mb-0 w-100" style="background: #fff">
         <img src="{% static 'agendamentos/img/logo.jpg' %}" alt="Logo EEFTI Sabino Vieira Cavalcante"
-             class="img-fluid" style="max-height: 230px">
-      </div>
-      <div class="position-relative" style="z-index: 1">
-        <div class="resumo-item">
-          <div class="ic">🔬</div>
-          <div><strong>Laboratório e equipamentos</strong><small>Acompanhe todos os agendamentos do dia</small></div>
-        </div>
-        <div class="resumo-item">
-          <div class="ic">📦</div>
-          <div><strong>Retiradas e devoluções</strong><small>Registre quem levou e quando devolveu</small></div>
-        </div>
-        <div class="resumo-item mb-0">
-          <div class="ic">🔒</div>
-          <div><strong>Bloqueios</strong><small>Reserve aulas para manutenção e eventos</small></div>
-        </div>
+             class="img-fluid" style="max-height: 260px">
       </div>
     </div>
   </div>
@@ -36,7 +22,6 @@
         <div class="icone">🔐</div>
         <div>
           <h1>Área do ADM</h1>
-          <p>Entre com seu usuário e senha</p>
         </div>
       </div>
 
@@ -68,13 +53,9 @@
           {% for erro in form.password.errors %}<div class="erro">{{ erro }}</div>{% endfor %}
         </div>
 
-        <button type="submit" class="btn-amarelo w-100 justify-content-center">Entrar no painel <span aria-hidden="true">›</span></button>
+        <button type="submit" class="btn-amarelo w-100 justify-content-center">Entrar</button>
       </form>
 
-      <p class="mt-4 small text-center" style="color: var(--texto-suave)">
-        É professor? Você não precisa de login —
-        <a href="{% url 'novo_agendamento' %}">faça seu agendamento aqui</a>.
-      </p>
     </div>
   </div>
 </div>

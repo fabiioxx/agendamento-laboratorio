@@ -1,0 +1,86 @@
+{% extends "agendamentos/base.html" %}
+
+{% block titulo %}Equipamentos{% endblock %}
+
+{% block conteudo %}
+<div class="titulo-pagina">
+  <div class="icone">🛠️</div>
+  <div>
+    <h1>Painel do ADM</h1>
+  </div>
+</div>
+{% include "agendamentos/_abas_painel.html" %}
+
+<div class="row g-4">
+  {# ================= Lista de equipamentos ================= #}
+  <div class="col-lg-8">
+    <div class="d-flex justify-content-between align-items-end mb-3">
+      <div>
+        <h2 class="dia-titulo">Equipamentos</h2>
+        <div class="dia-sub">{{ recursos|length }} cadastrado{{ recursos|length|pluralize }}{% if com_problema %} · {{ com_problema|length }} com problema{% endif %}</div>
+      </div>
+    </div>
+
+    {% for r in recursos %}
+      <div class="cartao-ag">
+        <div class="equip">
+          <div class="emoji-grande">{{ r.emoji }}</div>
+          <div class="dados">
+            <strong>{{ r.nome }}</strong>
+            {% if r.patrimonio %}<small>Patrimônio {{ r.patrimonio }}</small>{% endif %}
+          </div>
+          <span class="etiqueta {% if r.status == Status.DISPONIVEL %}disponivel{% elif r.status == Status.MANUTENCAO %}manutencao{% else %}danificado{% endif %}">
+            {{ r.get_status_display }}
+          </span>
+          <div class="acoes">
+            {% if r.status == Status.DISPONIVEL %}
+              <form method="post" action="{% url 'recurso_status' r.pk %}" class="m-0">
+                {% csrf_token %}<input type="hidden" name="status" value="{{ Status.MANUTENCAO }}">
+                <button class="btn-contorno">Em manutenção</button>
+              </form>
+              <form method="post" action="{% url 'recurso_status' r.pk %}" class="m-0">
+                {% csrf_token %}<input type="hidden" name="status" value="{{ Status.DANIFICADO }}">
+                <button class="btn-contorno perigo">Danificado</button>
+              </form>
+            {% else %}
+              <form method="post" action="{% url 'recurso_status' r.pk %}" class="m-0">
+                {% csrf_token %}<input type="hidden" name="status" value="{{ Status.DISPONIVEL }}">
+                <button class="btn-verde">Voltou a funcionar</button>
+              </form>
+            {% endif %}
+            <button class="btn-mini" data-bs-toggle="collapse" data-bs-target="#editar{{ r.pk }}">Editar</button>
+          </div>
+        </div>
+
+        <form method="post" action="{% url 'recurso_editar' r.pk %}" id="editar{{ r.pk }}" class="collapse caixa-acao campo">
+          {% csrf_token %}
+          {% with f=r.form_edicao %}
+            <div class="row g-2">
+              <div class="col-md-5"><label>{{ f.nome.label }}</label>{{ f.nome }}</div>
+              <div class="col-md-4"><label>{{ f.tipo.label }}</label>{{ f.tipo }}</div>
+              <div class="col-md-3"><label>{{ f.patrimonio.label }}</label>{{ f.patrimonio }}</div>
+            </div>
+          {% endwith %}
+          <button class="btn-indigo mt-3">Salvar</button>
+        </form>
+      </div>
+    {% empty %}
+      <div class="cartao-ag text-center" style="color: var(--texto-suave)">Nenhum equipamento cadastrado.</div>
+    {% endfor %}
+  </div>
+
+  {# ================= Lateral: novo equipamento ================= #}
+  <div class="col-lg-4">
+    <div class="lateral">
+      <div class="rotulo">Novo equipamento</div>
+      <form method="post" action="{% url 'recurso_novo' %}" class="campo">
+        {% csrf_token %}
+        <div class="mb-2"><label>{{ form_novo.nome.label }}</label>{{ form_novo.nome }}</div>
+        <div class="mb-2"><label>{{ form_novo.tipo.label }}</label>{{ form_novo.tipo }}</div>
+        <div class="mb-3"><label>{{ form_novo.patrimonio.label }}</label>{{ form_novo.patrimonio }}</div>
+        <button class="btn-indigo">Cadastrar</button>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

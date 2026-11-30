@@ -174,3 +174,27 @@ class LoginADMForm(AuthenticationForm):
         super().confirm_login_allowed(user)
         if not user.is_staff:
             raise forms.ValidationError(self.error_messages["nao_adm"], code="nao_adm")
+
+
+class RecursoForm(forms.ModelForm):
+    """Cadastro e edição de equipamentos pelo painel do ADM."""
+
+    class Meta:
+        model = Recurso
+        fields = ["nome", "tipo", "patrimonio"]
+        widgets = {
+            "nome": forms.TextInput(attrs={"class": "form-control", "placeholder": "Ex.: Mini Projetor 3"}),
+            "tipo": forms.Select(attrs={"class": "form-select"}),
+            "patrimonio": forms.TextInput(attrs={"class": "form-control", "placeholder": "Opcional"}),
+        }
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["tipo"].choices = [("", "Selecione o tipo")] + list(Recurso.Tipo.choices)
+
+    def clean_nome(self):
+        nome = " ".join(self.cleaned_data["nome"].split())
+        repetido = Recurso.objects.filter(nome__iexact=nome).exclude(pk=self.instance.pk)
+        if repetido.exists():
+            raise forms.ValidationError("Já existe um equipamento com esse nome.")
+        return nome

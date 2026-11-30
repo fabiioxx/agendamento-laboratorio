@@ -6,8 +6,7 @@
 <div class="titulo-pagina">
   <div class="icone">🗓️</div>
   <div>
-    <h1>Agenda do laboratório</h1>
-    <p>Escolha um dia no calendário para ver o que está reservado</p>
+    <h1>Agenda</h1>
   </div>
 </div>
 
@@ -49,17 +48,18 @@
               <div class="bloqueada">🔒 Bloqueada: {{ linha.bloqueio.motivo }}</div>
             {% else %}
               {% for ag in linha.agendamentos %}
-                <div class="reserva">
+                <div class="reserva{% if ag.pk == destaque %} meu{% endif %}">
+                  {% if ag.pk == destaque %}<span class="selo-meu">✓ Seu agendamento</span>{% endif %}
                   <span class="quem">{{ ag.solicitante }}</span>
                   {% if ag.disciplina %}<span class="det"> · {{ ag.serie_ano }} · {{ ag.disciplina }}</span>{% endif %}
                   <div>{% for r in ag.recursos.all %}<span class="chip">{{ r.nome }}</span>{% endfor %}</div>
                 </div>
               {% empty %}
-                <span class="livre">● Livre</span>
+                <span class="livre">Livre</span>
               {% endfor %}
               {% for ag in linha.reprovados %}
                 <div class="reserva reprovada">
-                  <span class="quem">{{ ag.solicitante }} — {% for r in ag.recursos.all %}{{ r.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
+                  <span class="quem">{{ ag.solicitante }}: {% for r in ag.recursos.all %}{{ r.nome }}{% if not forloop.last %}, {% endif %}{% endfor %}</span>
                   <div class="motivo"><strong>REPROVADO:</strong> {{ ag.motivo_reprovacao }}</div>
                 </div>
               {% endfor %}

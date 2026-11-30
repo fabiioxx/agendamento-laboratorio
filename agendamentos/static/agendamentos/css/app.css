@@ -265,6 +265,11 @@ a { color: var(--indigo); }
 }
 .reserva .quem { font-weight: 600; }
 .reserva .det { color: var(--texto-suave); font-size: .78rem; }
+.reserva.meu { background: #fff8db; border-left-color: var(--amarelo); box-shadow: 0 0 0 2px var(--amarelo) inset; }
+.selo-meu {
+  float: right; background: var(--amarelo); color: var(--texto); font-size: .72rem; font-weight: 600;
+  border-radius: 999px; padding: 2px 10px; margin-left: 8px;
+}
 .reserva.reprovada { background: #fff1f3; border-left-color: var(--vermelho); }
 .reserva.reprovada .quem { text-decoration: line-through; color: var(--texto-suave); }
 .reserva.reprovada .motivo { color: var(--vermelho); font-size: .8rem; }
@@ -309,6 +314,33 @@ a { color: var(--indigo); }
 }
 .check-aulas label:has(input:checked) { background: var(--indigo); color: #fff; border-color: var(--indigo); }
 .check-aulas input { position: absolute; opacity: 0; pointer-events: none; }
+
+/* ---------- Abas do painel ---------- */
+.abas { display: flex; gap: 4px; background: var(--indigo-suave); padding: 5px; border-radius: 999px; width: fit-content; }
+.abas a {
+  text-decoration: none; color: var(--texto); font-weight: 500; font-size: .92rem;
+  padding: 8px 20px; border-radius: 999px; display: flex; align-items: center; gap: 8px;
+}
+.abas a:hover { color: var(--indigo); }
+.abas a.ativo { background: var(--indigo); color: #fff; }
+.contador {
+  background: var(--laranja); color: #fff; font-size: .72rem; font-weight: 700;
+  min-width: 20px; height: 20px; border-radius: 999px; display: inline-grid; place-items: center; padding: 0 6px;
+}
+
+/* ---------- Equipamentos ---------- */
+.equip { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+.equip .emoji-grande {
+  width: 52px; height: 52px; border-radius: 16px; background: var(--indigo-suave);
+  display: grid; place-items: center; font-size: 1.6rem; flex-shrink: 0;
+}
+.equip .dados { flex: 1; min-width: 160px; }
+.equip .dados strong { font-size: 1.02rem; display: block; }
+.equip .dados small { color: var(--texto-suave); font-size: .8rem; }
+.equip .acoes { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.etiqueta.disponivel { background: #ddf6ec; color: #0d7a52; }
+.etiqueta.manutencao { background: #fff5d6; color: #9a6b00; }
+.etiqueta.danificado { background: #ffe5e9; color: #a3233a; }
 
 /* ---------- Mensagens ---------- */
 .aviso {

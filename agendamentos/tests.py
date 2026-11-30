@@ -125,9 +125,13 @@ class TelasTests(TestCase):
         amanha = dia_util()
         r = self.client.post("/novo/", {"solicitante": "Ana", "data": amanha.strftime("%d/%m/%Y"),
                                         "aulas": [self.aula.pk], "recursos": [self.proj.pk]})
-        self.assertRedirects(r, f"/?data={amanha.isoformat()}")
+        self.assertRedirects(r, f"/?data={amanha.isoformat()}", fetch_redirect_response=False)
         r = self.client.get(f"/?data={amanha.isoformat()}")
         self.assertContains(r, "Ana")
+        self.assertContains(r, "✓ Seu agendamento")
+        # O destaque aparece só uma vez, logo depois de agendar
+        r = self.client.get(f"/?data={amanha.isoformat()}")
+        self.assertNotContains(r, "✓ Seu agendamento")
         # Nome fica lembrado para o próximo agendamento
         self.assertContains(self.client.get("/novo/"), 'value="Ana"')
 
@@ -275,7 +279,7 @@ class LoginTests(TestCase):
     def test_tela_de_login_abre(self):
         r = self.client.get("/entrar/")
         self.assertContains(r, "Área do ADM")
-        self.assertContains(r, "Entrar no painel")
+        self.assertContains(r, ">Entrar</button>")
 
     def test_adm_entra_e_vai_para_o_painel(self):
         r = self.client.post("/entrar/", {"username": "adm", "password": "senha123"})
@@ -302,3 +306,69 @@ class LoginTests(TestCase):
         r = self.client.post("/sair/")
         self.assertRedirects(r, "/")
         self.assertEqual(self.client.get("/painel/").status_code, 302)
+
+
+class EquipamentosTests(TestCase):
+    def setUp(self):
+        from django.contrib.auth.models import User
+        self.client.force_login(User.objects.create_user("adm", password="x", is_staff=True))
+        self.mic = Recurso.objects.get(nome="Microfone")
+
+    def test_pagina_abre(self):
+        r = self.client.get("/painel/equipamentos/")
+        self.assertContains(r, "Microfone")
+        self.assertContains(r, "Novo equipamento")
+
+    def test_professor_nao_acessa(self):
+        self.client.logout()
+        r = self.client.post(f"/painel/equipamentos/{self.mic.pk}/status/", {"status": "DANIF"})
+        self.assertEqual(r.status_code, 302)
+        self.mic.refresh_from_db()
+        self.assertEqual(self.mic.status, Recurso.Status.DISPONIVEL)
+
+    def test_danificado_e_voltou_a_funcionar(self):
+        self.client.post(f"/painel/equipamentos/{self.mic.pk}/status/", {"status": "DANIF"})
+        self.mic.refresh_from_db()
+        self.assertEqual(self.mic.status, Recurso.Status.DANIFICADO)
+        self.assertNotIn(self.mic, AgendamentoForm().fields["recursos"].queryset)
+        # contador na aba
+        self.assertContains(self.client.get("/painel/equipamentos/"), '<span class="contador">1</span>')
+
+        self.client.post(f"/painel/equipamentos/{self.mic.pk}/status/", {"status": "DISP"})
+        self.mic.refresh_from_db()
+        self.assertEqual(self.mic.status, Recurso.Status.DISPONIVEL)
+        self.assertIn(self.mic, AgendamentoForm().fields["recursos"].queryset)
+
+    def test_status_invalido(self):
+        self.client.post(f"/painel/equipamentos/{self.mic.pk}/status/", {"status": "XYZ"})
+        self.mic.refresh_from_db()
+        self.assertEqual(self.mic.status, Recurso.Status.DISPONIVEL)
+
+    def test_avisa_agendamentos_futuros(self):
+        ag = Agendamento.objects.create(solicitante="Ana", data=dia_util())
+        ag.aulas.add(Aula.objects.get(numero=1))
+        ag.recursos.add(self.mic)
+        r = self.client.post(f"/painel/equipamentos/{self.mic.pk}/status/",
+                             {"status": "MANUT"}, follow=True)
+        self.assertContains(r, "há 1 agendamento(s) futuro(s)")
+
+    def test_cadastrar_novo(self):
+        self.client.post("/painel/equipamentos/novo/", {
+            "novo-nome": "  Mini   Projetor 3 ", "novo-tipo": "PROJ", "novo-patrimonio": "123"})
+        r = Recurso.objects.get(nome="Mini Projetor 3")
+        self.assertEqual(r.patrimonio, "123")
+        self.assertEqual(r.status, Recurso.Status.DISPONIVEL)
+
+    def test_nome_repetido_recusado(self):
+        r = self.client.post("/painel/equipamentos/novo/", {
+            "novo-nome": "microfone", "novo-tipo": "MIC"}, follow=True)
+        self.assertContains(r, "Já existe um equipamento com esse nome.")
+        self.assertEqual(Recurso.objects.filter(nome__iexact="microfone").count(), 1)
+
+    def test_editar(self):
+        self.client.post(f"/painel/equipamentos/{self.mic.pk}/editar/", {
+            f"r{self.mic.pk}-nome": "Microfone sem fio", f"r{self.mic.pk}-tipo": "MIC",
+            f"r{self.mic.pk}-patrimonio": "555"})
+        self.mic.refresh_from_db()
+        self.assertEqual(self.mic.nome, "Microfone sem fio")
+        self.assertEqual(self.mic.patrimonio, "555")

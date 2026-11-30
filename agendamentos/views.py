@@ -97,6 +97,7 @@ def agenda(request):
         "dia": dia,
         "hoje": timezone.localdate(),
         "padrao": dia_padrao(),
+        "destaque": request.session.pop("acabou_de_agendar", None),
         "linhas": linhas,
         "total_dia": len(confirmados),
         "livres": sum(1 for l in linhas if not l["bloqueio"] and not l["agendamentos"]),
@@ -119,6 +120,8 @@ def novo_agendamento(request):
         if agendamento:
             # Lembra o nome para preencher da próxima vez
             request.session["solicitante"] = agendamento.solicitante
+            # Para destacar na agenda o agendamento que acabou de ser feito
+            request.session["acabou_de_agendar"] = agendamento.pk
             messages.success(request, "Agendamento confirmado!")
             return redirect(f"/?data={agendamento.data.isoformat()}")
     else:

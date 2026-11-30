@@ -1,0 +1,8 @@
+{% with rota=request.resolver_match.url_name %}
+<nav class="abas mb-4">
+  <a href="{% url 'painel' %}" class="{% if rota == 'painel' %}ativo{% endif %}">Agendamentos</a>
+  <a href="{% url 'equipamentos' %}" class="{% if rota == 'equipamentos' %}ativo{% endif %}">
+    Equipamentos{% if qtd_problema %} <span class="contador">{{ qtd_problema }}</span>{% endif %}
+  </a>
+</nav>
+{% endwith %}
