@@ -23,7 +23,7 @@ O controle era feito no papel e na conversa: dois professores marcavam o mesmo p
 - Painel do dia com a situação de cada pedido: aguardando retirada, em uso, devolvido.
 - Registro de **retirada e devolução**, com observações e quantidade de alunos.
 - Na devolução, marcar um equipamento que voltou com problema; ele sai da lista de agendamento.
-- **Reprovar** (com motivo visível para o professor) ou **cancelar** pedidos.
+- **Reprovar** (com motivo visível para o professor), **cancelar** ou **apagar** pedidos, com janela de confirmação.
 - **Bloquear** uma ou várias aulas de um dia, com aviso se já existia agendamento.
 - Aba **Equipamentos**: cadastrar, editar e mudar o status (disponível, em manutenção, danificado).
 
